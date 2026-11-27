@@ -20,17 +20,18 @@ import base.SpecBase
 import play.api.libs.json.JsPath
 
 class WhatDoYouWantToAmendStandardPageSpec extends SpecBase {
-
   "WhatDoYouWantToAmendStandardPage" - {
-
-    "use the correct path for the legacy page" in {
+    "must use WhatDoYouWantToAmendStandardPage path" in {
       WhatDoYouWantToAmendStandardPage.path mustBe (JsPath \ "whatDoYouWantToAmendStandard")
+      WhatDoYouWantToAmendStandardPage.toString mustBe "whatDoYouWantToAmendStandard"
     }
 
-    "use the correct path for a given id" in {
-      val id = "test-id"
-
-      WhatDoYouWantToAmendStandardPage(id).path mustBe (JsPath \ "monthlyReturn" \ id \ "whatDoYouWantToAmendStandard")
+    "must use WhatDoYouWantToAmendStandardPage path with id" in {
+      val testId = "testId"
+      WhatDoYouWantToAmendStandardPage(
+        testId
+      ).path mustBe (JsPath \ "monthlyReturn" \ testId \ "whatDoYouWantToAmendStandard")
+      WhatDoYouWantToAmendStandardPage(testId).toString mustBe "whatDoYouWantToAmendStandard"
     }
   }
 }

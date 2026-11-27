@@ -23,28 +23,17 @@ class OriginalSubcontractorCountPageSpec extends SpecBase {
 
   "OriginalSubcontractorCountPage" - {
 
-    "have the correct path" in {
-      OriginalSubcontractorCountPage.path mustBe
-        (JsPath \ "originalSubcontractorCount")
-    }
-
-    "have the correct toString" in {
+    "must have the correct path and string representation" in {
+      OriginalSubcontractorCountPage.path mustBe (JsPath \ "originalSubcontractorCount")
       OriginalSubcontractorCountPage.toString mustBe "originalSubcontractorCount"
     }
-  }
 
-  "OriginalSubcontractorCountPage with ID" - {
-
-    val id = "flow-1"
-
-    "have the correct scoped path" in {
-      OriginalSubcontractorCountPage(id).path mustBe
-        (JsPath \ "monthlyReturn" \ id \ "originalSubcontractorCount")
-    }
-
-    "use different paths for different journeys" in {
-      OriginalSubcontractorCountPage("flow-1").path must not be
-        OriginalSubcontractorCountPage("flow-2").path
+    "must have the correct path and string representation with id" in {
+      val testId = "testId"
+      OriginalSubcontractorCountPage(
+        testId
+      ).path mustBe (JsPath \ "monthlyReturn" \ testId \ "originalSubcontractorCount")
+      OriginalSubcontractorCountPage(testId).toString mustBe "originalSubcontractorCount"
     }
   }
 }
