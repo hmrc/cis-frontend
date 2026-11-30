@@ -39,7 +39,6 @@ import utils.DateTimeFormats
 import views.html.amend.ConfirmCancelAmendmentYesNoView
 
 import java.util.UUID
-import java.time.LocalDate
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.control.NonFatal
