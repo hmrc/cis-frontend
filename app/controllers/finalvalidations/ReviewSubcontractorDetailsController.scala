@@ -350,12 +350,15 @@ class ReviewSubcontractorDetailsController @Inject() (
           .url
 
       case MonthlyFinalValidationSource.WhichSubcontractorsToAdd(modeValue) =>
-        // TODO DTR-9476: Add UUID-scoped subcontractor selection navigation.
-        logger.error(
-          "[ReviewSubcontractorDetailsController][backUrlFromSource] Unable to determine scoped back URL: " +
-            s"WhichSubcontractorsToAdd is not yet supported, mode=$modeValue"
-        )
-        controllers.routes.JourneyRecoveryController.onPageLoad().url
+        modeFromString(modeValue)
+          .map(mode => controllers.amend.routes.WhichSubcontractorsToAddController.onPageLoadWithId(flowId, mode).url)
+          .getOrElse {
+            logger.error(
+              "[ReviewSubcontractorDetailsController][backUrlFromSource] Unable to determine scoped back URL: " +
+                s"invalid WhichSubcontractorsToAdd mode: $modeValue"
+            )
+            controllers.routes.JourneyRecoveryController.onPageLoad().url
+          }
     }
 
   private def updateSelectedSubcontractorNames(
