@@ -33,11 +33,9 @@ class SelectedSubcontractorPageSpec extends SpecBase {
     }
 
     "have the correct path and toString with id" in {
-      SelectedSubcontractorIdPage(
-        index,
-        Some(testId)
-      ).path mustBe (JsPath \ "monthlyReturn" \ testId \ "subcontractors" \ index.toString \ "subcontractorId")
-      SelectedSubcontractorIdPage(index, Some(testId)).toString mustBe "subcontractorId"
+      SelectedSubcontractorIdForFlowPage(testId, index).path mustBe
+        (JsPath \ "monthlyReturn" \ testId \ "subcontractors" \ index.toString \ "subcontractorId")
+      SelectedSubcontractorIdForFlowPage(testId, index).toString mustBe "subcontractorId"
     }
   }
 
@@ -49,11 +47,11 @@ class SelectedSubcontractorPageSpec extends SpecBase {
     }
 
     "have the correct path and toString with id" in {
-      SelectedSubcontractorNamePage(
-        index,
-        Some(testId)
+      SelectedSubcontractorNameForFlowPage(
+        testId,
+        index
       ).path mustBe (JsPath \ "monthlyReturn" \ testId \ "subcontractors" \ index.toString \ "name")
-      SelectedSubcontractorNamePage(index, Some(testId)).toString mustBe "name"
+      SelectedSubcontractorNameForFlowPage(testId, index).toString mustBe "name"
     }
   }
 
@@ -67,11 +65,11 @@ class SelectedSubcontractorPageSpec extends SpecBase {
     }
 
     "have the correct path and toString with id" in {
-      SelectedSubcontractorPaymentsMadePage(
-        index,
-        Some(testId)
+      SelectedSubcontractorPaymentsMadeForFlowPage(
+        testId,
+        index
       ).path mustBe (JsPath \ "monthlyReturn" \ testId \ "subcontractors" \ index.toString \ "totalPaymentsMade")
-      SelectedSubcontractorPaymentsMadePage(index, Some(testId)).toString mustBe "totalPaymentsMade"
+      SelectedSubcontractorPaymentsMadeForFlowPage(testId, index).toString mustBe "totalPaymentsMade"
     }
   }
 
@@ -85,11 +83,11 @@ class SelectedSubcontractorPageSpec extends SpecBase {
     }
 
     "have the correct path and toString with id" in {
-      SelectedSubcontractorMaterialCostsPage(
-        index,
-        Some(testId)
+      SelectedSubcontractorMaterialCostsForFlowPage(
+        testId,
+        index
       ).path mustBe (JsPath \ "monthlyReturn" \ testId \ "subcontractors" \ index.toString \ "costOfMaterials")
-      SelectedSubcontractorMaterialCostsPage(index, Some(testId)).toString mustBe "costOfMaterials"
+      SelectedSubcontractorMaterialCostsForFlowPage(testId, index).toString mustBe "costOfMaterials"
     }
   }
 
@@ -103,11 +101,11 @@ class SelectedSubcontractorPageSpec extends SpecBase {
     }
 
     "have the correct path and toString with id" in {
-      SelectedSubcontractorTaxDeductedPage(
-        index,
-        Some(testId)
+      SelectedSubcontractorTaxDeductedForFlowPage(
+        testId,
+        index
       ).path mustBe (JsPath \ "monthlyReturn" \ testId \ "subcontractors" \ index.toString \ "totalTaxDeducted")
-      SelectedSubcontractorTaxDeductedPage(index, Some(testId)).toString mustBe "totalTaxDeducted"
+      SelectedSubcontractorTaxDeductedForFlowPage(testId, index).toString mustBe "totalTaxDeducted"
     }
   }
 
@@ -119,11 +117,11 @@ class SelectedSubcontractorPageSpec extends SpecBase {
     }
 
     "have the correct path and toString with id" in {
-      SelectedSubcontractorPage(
-        index,
-        Some(testId)
+      SelectedSubcontractorForFlowPage(
+        testId,
+        index
       ).path mustBe (JsPath \ "monthlyReturn" \ testId \ "subcontractors" \ index.toString)
-      SelectedSubcontractorPage(index, Some(testId)).toString mustBe "subcontractor-0"
+      SelectedSubcontractorForFlowPage(testId, index).toString mustBe "subcontractor-0"
     }
   }
 
@@ -135,8 +133,8 @@ class SelectedSubcontractorPageSpec extends SpecBase {
     }
 
     "have the correct path and toString with id" in {
-      SelectedSubcontractorPage.all(Some(testId)).path mustBe (JsPath \ "monthlyReturn" \ testId \ "subcontractors")
-      SelectedSubcontractorPage.all(Some(testId)).toString mustBe "subcontractors"
+      SelectedSubcontractorPage.all(testId).path mustBe (JsPath \ "monthlyReturn" \ testId \ "subcontractors")
+      SelectedSubcontractorPage.all(testId).toString mustBe "subcontractors"
     }
 
     "have the correct path with id" in {

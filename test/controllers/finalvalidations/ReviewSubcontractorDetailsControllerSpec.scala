@@ -20,11 +20,12 @@ import base.SpecBase
 import models.CheckMode
 import models.UserAnswers
 import models.finalvalidation.*
+import models.monthlyreturns.SelectedSubcontractor
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.*
 import org.scalatestplus.mockito.MockitoSugar.mock
-import pages.monthlyreturns.CisIdPage
+import pages.monthlyreturns.*
 import pages.finalvalidations.*
 import play.api.inject.bind
 import play.api.test.FakeRequest
@@ -718,6 +719,78 @@ class ReviewSubcontractorDetailsControllerSpec extends SpecBase {
             .url
 
         verifyNoInteractions(finalValidationDraftService)
+      }
+    }
+
+    "ReviewSubcontractorDetailsController.onSubmitWithId" - {
+
+      "commit scoped draft, update subcontractor names, clear Final Validation state and continue" in {
+        val finalValidationDraftService = mock[FinalValidationDraftService]
+        val sessionRepository           = mock[SessionRepository]
+
+        val selectedSubcontractor = SelectedSubcontractor(
+          1L,
+          "Old Subcontractor Name",
+          Some(BigDecimal(1000)),
+          Some(BigDecimal(200)),
+          Some(BigDecimal(200))
+        )
+
+        val answers = scopedUserAnswers.setOrException(
+          SelectedSubcontractorForFlowPage(id, 1),
+          selectedSubcontractor
+        )
+
+        when(finalValidationDraftService.get(any[String], any[String])(any[HeaderCarrier]))
+          .thenReturn(Future.successful(draft("Complete", "Complete")))
+
+        when(finalValidationDraftService.commit(any[String], any[String])(any[HeaderCarrier]))
+          .thenReturn(Future.unit)
+
+        when(sessionRepository.set(any()))
+          .thenReturn(Future.successful(true))
+
+        val application = applicationWith(
+          userAnswers = answers,
+          finalValidationDraftService = finalValidationDraftService,
+          sessionRepository = sessionRepository,
+          multiTabEnabled = true
+        )
+
+        running(application) {
+          val result = route(application, submitRequestWithId).value
+
+          status(result) mustBe SEE_OTHER
+
+          redirectLocation(result).value mustBe
+            controllers.monthlyreturns.routes.SubcontractorDetailsAddedController
+              .onPageLoadAfterFinalValidationWithId(flowId, NormalMode)
+              .url
+
+          val cisIdCaptor   = ArgumentCaptor.forClass(classOf[String])
+          val draftIdCaptor = ArgumentCaptor.forClass(classOf[String])
+
+          verify(finalValidationDraftService)
+            .commit(cisIdCaptor.capture(), draftIdCaptor.capture())(any[HeaderCarrier])
+
+          cisIdCaptor.getValue mustBe scopedCisId
+          draftIdCaptor.getValue mustBe scopedDraftId
+
+          val userAnswersCaptor = ArgumentCaptor.forClass(classOf[UserAnswers])
+          verify(sessionRepository).set(userAnswersCaptor.capture())
+
+          val savedAnswers = userAnswersCaptor.getValue
+
+          savedAnswers.get(SelectedSubcontractorForFlowPage(id, 1)) mustBe
+            Some(selectedSubcontractor.copy(name = "First Subcontractor"))
+
+          savedAnswers.get(FinalValidationDraftIdPage(id)) mustBe None
+          savedAnswers.get(MonthlyFinalValidationSourcePage(id)) mustBe None
+          savedAnswers.get(MonthlyFinalValidationContinuationPage(id)) mustBe Some(NormalMode.toString)
+
+          savedAnswers.get(FinalValidationDraftIdPage) mustBe Some(draftId)
+          savedAnswers.get(FinalValidationDraftIdPage(otherId)) mustBe Some(otherDraftId)
+        }
       }
     }
   }

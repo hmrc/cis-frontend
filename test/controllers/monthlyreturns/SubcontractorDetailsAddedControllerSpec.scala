@@ -100,12 +100,12 @@ class SubcontractorDetailsAddedControllerSpec extends SpecBase with MockitoSugar
       .thenReturn(Future.successful(editable))
 
   private def buildApp(
-                        ua: UserAnswers,
-                        monthlyReturnService: Option[MonthlyReturnService] = None,
-                        view: Option[SubcontractorDetailsAddedView] = None,
-                        sessionRepository: Option[SessionRepository] = None,
-                        multiTabEnabled: Boolean = false
-                      ) = {
+    ua: UserAnswers,
+    monthlyReturnService: Option[MonthlyReturnService] = None,
+    view: Option[SubcontractorDetailsAddedView] = None,
+    sessionRepository: Option[SessionRepository] = None,
+    multiTabEnabled: Boolean = false
+  ) = {
     val base = applicationBuilder(userAnswers = Some(ua))
       .configure(
         "features.welsh-translation" -> false,

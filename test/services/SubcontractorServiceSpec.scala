@@ -23,7 +23,7 @@ import models.monthlyreturns.*
 import models.submission.SubcontractorType
 import org.mockito.ArgumentCaptor
 import pages.amend.WhichSubcontractorsToAddPage
-import pages.monthlyreturns.SelectedSubcontractorPage
+import pages.monthlyreturns.{SelectedSubcontractorForFlowPage, SelectedSubcontractorPage}
 import play.api.libs.json.Json
 import org.mockito.ArgumentMatchers.any
 import uk.gov.hmrc.http.HeaderCarrier
@@ -746,7 +746,7 @@ class SubcontractorServiceSpec extends SpecBase {
         models.ReturnType.MonthlyStandardReturn
       )
       .setOrException(
-        SelectedSubcontractorPage(1, Some(id)),
+        SelectedSubcontractorForFlowPage(id, 1),
         SelectedSubcontractor(2L, "Subbie 2", None, None, None)
       )
       .setOrException(
@@ -754,7 +754,7 @@ class SubcontractorServiceSpec extends SpecBase {
         models.ReturnType.MonthlyStandardReturn
       )
       .setOrException(
-        SelectedSubcontractorPage(1, Some(otherId)),
+        SelectedSubcontractorForFlowPage(otherId, 1),
         SelectedSubcontractor(3L, "Subbie 3", None, None, None)
       )
 
@@ -883,7 +883,7 @@ class SubcontractorServiceSpec extends SpecBase {
 
       val answers = ua
         .setOrException(
-          SelectedSubcontractorPage(1, Some(id)),
+          SelectedSubcontractorForFlowPage(id, 1),
           SelectedSubcontractor(999L, "Missing Subbie", None, None, None)
         )
 
