@@ -179,11 +179,8 @@ class WhatDoYouWantToAmendNilController @Inject() (
                                    )
                             _   <- sessionRepository.set(ua2)
                           } yield Redirect(
-                            // TODO: Temp Redirect
-                            controllers.amend.routes.WhatDoYouWantToAmendNilController.onPageLoadWithId(flowId)
-                            // controllers.amend.routes.WhichSubcontractorsToAddController.onPageLoadWithId(
-                            // flowId,
-                            // NormalMode)
+                            controllers.amend.routes.WhichSubcontractorsToAddController
+                              .onPageLoadWithId(flowId, NormalMode)
                           )
                       }
 

@@ -188,12 +188,10 @@ object UserAnswerUtils {
         .flatMap(_.remove(OriginalSubcontractorCountPage(id)))
 
         // amendment-specific state
-        // TODO: Add UUID-scoped amendment cleanup when the amendment journey is implemented.
-        // .flatMap(_.remove(AmendmentDetailsPage(id)))
-        // .flatMap(_.remove(WhichSubcontractorsToAddPage(id)))
+        .flatMap(_.remove(AmendmentDetailsPage(id)))
+        .flatMap(_.remove(WhichSubcontractorsToAddPage(id)))
 
         // final validation state
-        // TODO: Add UUID-scoped final validation cleanup when the standard return journey is implemented.
         .flatMap(_.remove(FinalValidationDraftIdPage(id)))
         .flatMap(_.remove(MonthlyFinalValidationContinuationPage(id)))
         .flatMap(_.remove(MonthlyFinalValidationSourcePage(id)))

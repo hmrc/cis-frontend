@@ -21,10 +21,10 @@ import controllers.actions.*
 import forms.amend.ConfirmCancelAmendmentYesNoFormProvider
 import models.{NormalMode, UserAnswers}
 import models.amend.DeleteUnsubmittedMonthlyReturnRequest
-import models.requests.CisIdDataRequest
+import models.requests.{CisIdDataRequest, DataRequest}
 import pages.agent.AgentClientDataPage
 import pages.amend.ConfirmCancelAmendmentYesNoPage
-import pages.monthlyreturns.{ContractorNamePage, DateConfirmPaymentsPage}
+import pages.monthlyreturns.*
 import play.api.Logging
 import play.api.data.Form
 import play.api.http.Status.{NOT_FOUND, PRECONDITION_FAILED}
@@ -38,6 +38,7 @@ import uk.gov.hmrc.play.http.HeaderCarrierConverter
 import utils.DateTimeFormats
 import views.html.amend.ConfirmCancelAmendmentYesNoView
 
+import java.util.UUID
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.control.NonFatal
@@ -52,6 +53,7 @@ class ConfirmCancelAmendmentYesNoController @Inject() (
   getData: DataRetrievalAction,
   requireData: DataRequiredAction,
   requireCisId: CisIdRequiredAction,
+  multiTabAction: MultiTabAction,
   formProvider: ConfirmCancelAmendmentYesNoFormProvider,
   val controllerComponents: MessagesControllerComponents,
   view: ConfirmCancelAmendmentYesNoView,
@@ -201,4 +203,212 @@ class ConfirmCancelAmendmentYesNoController @Inject() (
     implicit val lang: Lang = messagesApi.preferred(request).lang
     ua.get(DateConfirmPaymentsPage).map(_.format(DateTimeFormats.dateTimeFormat()))
   }
+
+  // Multi-tab
+  def onPageLoadWithId(flowId: UUID): Action[AnyContent] =
+    (identify andThen getData andThen requireData andThen multiTabAction.forJourney(flowId)).async { implicit request =>
+      val id = flowId.toString
+      val ua = request.userAnswers
+
+      val formAction =
+        Some(routes.ConfirmCancelAmendmentYesNoController.onSubmitWithId(flowId))
+
+      scopedCancellationContext(ua, id) match {
+        case Some((cisId, monthYear)) =>
+          hasCancellableMonthlyReturnStatus(cisId, ua, id).flatMap {
+            case true =>
+              for {
+                clearedAnswers <- Future.fromTry(
+                                    ua.remove(ConfirmCancelAmendmentYesNoPage(id))
+                                  )
+                _              <- sessionRepository.set(clearedAnswers)
+              } yield Ok(view(form, monthYear, formAction))
+
+            case false =>
+              logger.warn(
+                "[ConfirmCancelAmendmentYesNoController] Scoped monthly return status is not cancellable"
+              )
+              Future.successful(
+                Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
+              )
+          }
+
+        case None =>
+          logger.error(
+            "[ConfirmCancelAmendmentYesNoController] Missing required scoped cancellation answers"
+          )
+          Future.successful(
+            Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
+          )
+      }
+    }
+
+  def onSubmitWithId(flowId: UUID): Action[AnyContent] =
+    (identify andThen getData andThen requireData andThen multiTabAction.forJourney(flowId)).async { implicit request =>
+      val id = flowId.toString
+      val ua = request.userAnswers
+
+      val formAction =
+        Some(routes.ConfirmCancelAmendmentYesNoController.onSubmitWithId(flowId))
+
+      scopedCancellationContext(ua, id) match {
+        case Some((cisId, monthYear)) =>
+          hasCancellableMonthlyReturnStatus(cisId, ua, id).flatMap {
+            case true =>
+              form
+                .bindFromRequest()
+                .fold(
+                  formWithErrors =>
+                    Future.successful(
+                      BadRequest(view(formWithErrors, monthYear, formAction))
+                    ),
+                  value =>
+                    for {
+                      updatedAnswers <- Future.fromTry(
+                                          ua.set(ConfirmCancelAmendmentYesNoPage(id), value)
+                                        )
+                      _              <- sessionRepository.set(updatedAnswers)
+                      result         <- if (value) handleYes(updatedAnswers, cisId, id) else handleNo(flowId)
+                    } yield result
+                )
+
+            case false =>
+              logger.warn(
+                "[ConfirmCancelAmendmentYesNoController] Scoped monthly return status is not cancellable"
+              )
+              Future.successful(
+                Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
+              )
+          }
+
+        case None =>
+          logger.error(
+            "[ConfirmCancelAmendmentYesNoController] Missing required scoped cancellation answers"
+          )
+          Future.successful(
+            Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
+          )
+      }
+    }
+
+  private def hasCancellableMonthlyReturnStatus(
+    cisId: String,
+    ua: UserAnswers,
+    id: String
+  )(implicit request: RequestHeader): Future[Boolean] = {
+    implicit val hc: HeaderCarrier =
+      HeaderCarrierConverter.fromRequestAndSession(request, request.session)
+
+    monthlyReturnService
+      .retrieveAllMonthlyReturns(cisId)
+      .map { response =>
+        ua.get(DateConfirmPaymentsPage(id)).exists { monthYear =>
+          response.monthlyReturnList.exists { monthlyReturn =>
+            monthlyReturn.taxYear == monthYear.getYear &&
+            monthlyReturn.taxMonth == monthYear.getMonthValue &&
+            monthlyReturn.amendment.contains("Y") &&
+            monthlyReturn.status.exists { status =>
+              status == "STARTED" || status == "VALIDATED"
+            }
+          }
+        }
+      }
+      .recover { case e =>
+        logger.error(
+          s"[ConfirmCancelAmendmentYesNoController] error checking monthly return status for cisId=$cisId",
+          e
+        )
+        false
+      }
+  }
+
+  private def handleYes(
+    ua: UserAnswers,
+    instanceId: String,
+    id: String
+  )(implicit request: DataRequest[_]): Future[Result] = {
+    implicit val hc: HeaderCarrier =
+      HeaderCarrierConverter.fromRequestAndSession(request, request.session)
+
+    reconcileFormpRds(instanceId, ua, id).flatMap {
+      case Some(redirect) => Future.successful(redirect)
+      case None           =>
+        val deleteRequest = DeleteUnsubmittedMonthlyReturnRequest.fromUserAnswers(ua, id)
+
+        amendMonthlyReturnService
+          .deleteUnsubmittedMonthlyReturn(deleteRequest)
+          .map { _ =>
+            Redirect(appConfig.returnsLandingPageUrl(instanceId, ua.get(ContractorNamePage(id))))
+          }
+    }
+  }
+
+  private def reconcileFormpRds(
+    instanceId: String,
+    ua: UserAnswers,
+    id: String
+  )(implicit request: DataRequest[_], hc: HeaderCarrier): Future[Option[Result]] =
+    resolveTaxOffice(request, ua, id) match {
+      case Some((taxOfficeNumber, taxOfficeReference)) =>
+        formpRdsReconcileService
+          .reconcile(instanceId, taxOfficeNumber, taxOfficeReference)
+          .map(_ => None)
+          .recover {
+            case e: UpstreamErrorResponse if e.statusCode == PRECONDITION_FAILED || e.statusCode == NOT_FOUND =>
+              logger.warn(
+                s"[ConfirmCancelAmendmentYesNoController] Contractor known facts missing in RDS (status ${e.statusCode})"
+              )
+              Some(Redirect(controllers.routes.UnauthorisedOrganisationAffinityController.onPageLoad()))
+
+            case NonFatal(e) =>
+              logger.error(
+                s"[ConfirmCancelAmendmentYesNoController] FormP/RDS reconciliation failed: ${e.getMessage}",
+                e
+              )
+              Some(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
+          }
+
+      case None =>
+        logger.warn(
+          "[ConfirmCancelAmendmentYesNoController] Missing tax office reference for FormP/RDS reconciliation"
+        )
+        Future.successful(
+          Some(Redirect(controllers.routes.UnauthorisedOrganisationAffinityController.onPageLoad()))
+        )
+    }
+
+  private def resolveTaxOffice(
+    request: DataRequest[_],
+    ua: UserAnswers,
+    id: String
+  ): Option[(String, String)] =
+    if (request.isAgent)
+      ua.get(AgentClientDataPage(id)).map(a => (a.taxOfficeNumber, a.taxOfficeReference))
+    else
+      request.employerReference.map(ref => (ref.taxOfficeNumber, ref.taxOfficeReference))
+
+  private def handleNo(flowId: UUID): Future[Result] =
+    Future.successful(
+      Redirect(
+        controllers.monthlyreturns.routes.SubcontractorDetailsAddedController
+          .onPageLoadWithId(flowId, NormalMode)
+      )
+    )
+
+  private def getMonthYear(
+    ua: UserAnswers,
+    id: String
+  )(implicit request: RequestHeader): Option[String] = {
+    implicit val lang: Lang = messagesApi.preferred(request).lang
+    ua.get(DateConfirmPaymentsPage(id)).map(_.format(DateTimeFormats.dateTimeFormat()))
+  }
+
+  private def scopedCancellationContext(
+    ua: UserAnswers,
+    id: String
+  )(implicit request: RequestHeader): Option[(String, String)] =
+    for {
+      cisId     <- ua.get(CisIdPage(id))
+      monthYear <- getMonthYear(ua, id)
+    } yield (cisId, monthYear)
 }

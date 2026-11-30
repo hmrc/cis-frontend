@@ -67,8 +67,8 @@ class PaymentDetailsConfirmationController @Inject() (
       val subJourneyId = flowId.toString
       val formAction   =
         Some(controllers.monthlyreturns.routes.PaymentDetailsConfirmationController.onSubmitWithId(flowId, mode))
-      // TODO DTR-9475/DTR-9476: Enable cancellation when UUID-scoped amendment journey is implemented.
-      val cancelAction = None
+      val cancelAction =
+        Some(controllers.monthlyreturns.routes.PaymentDetailsConfirmationController.onCancelAmendmentWithId(flowId))
       val preparedForm = request.userAnswers.get(PaymentDetailsConfirmationPage(subJourneyId)) match {
         case None        => form
         case Some(value) => form.fill(value)
@@ -140,8 +140,7 @@ class PaymentDetailsConfirmationController @Inject() (
 
   def onCancelAmendmentWithId(flowId: UUID): Action[AnyContent] =
     (identify andThen getData andThen requireData andThen multiTabAction.forJourney(flowId)) { implicit request =>
-      // TODO DTR-9475/DTR-9476: Add UUID-scoped amendment cancellation navigation.
-      Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
+      Redirect(controllers.amend.routes.ConfirmCancelAmendmentYesNoController.onPageLoadWithId(flowId))
     }
 
   private def isAmendment(ua: UserAnswers): Boolean =
