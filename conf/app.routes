@@ -314,8 +314,18 @@ POST       /amend-monthly-return/which-subcontractors-to-add            controll
 GET        /amend-monthly-return/change-which-subcontractors-to-add     controllers.amend.WhichSubcontractorsToAddController.onPageLoad(mode: Mode = CheckMode)
 POST       /amend-monthly-return/change-which-subcontractors-to-add     controllers.amend.WhichSubcontractorsToAddController.onSubmit(mode: Mode = CheckMode)
 
+# Multi-tab
+GET        /amend-monthly-return/which-subcontractors-to-add/:flowId          controllers.amend.WhichSubcontractorsToAddController.onPageLoadWithId(flowId: UUID, mode: Mode = NormalMode)
+POST       /amend-monthly-return/which-subcontractors-to-add/:flowId          controllers.amend.WhichSubcontractorsToAddController.onSubmitWithId(flowId: UUID, mode: Mode = NormalMode)
+GET        /amend-monthly-return/change-which-subcontractors-to-add/:flowId   controllers.amend.WhichSubcontractorsToAddController.onPageLoadWithId(flowId: UUID, mode: Mode = CheckMode)
+POST       /amend-monthly-return/change-which-subcontractors-to-add/:flowId   controllers.amend.WhichSubcontractorsToAddController.onSubmitWithId(flowId: UUID, mode: Mode = CheckMode)
+
 GET        /monthly-return/cancel-amended-monthly-return                controllers.amend.ConfirmCancelAmendmentYesNoController.onPageLoad()
 POST       /monthly-return/cancel-amended-monthly-return                controllers.amend.ConfirmCancelAmendmentYesNoController.onSubmit()
+
+# Multi-tab
+GET        /monthly-return/cancel-amended-monthly-return/:flowId        controllers.amend.ConfirmCancelAmendmentYesNoController.onPageLoadWithId(flowId: UUID)
+POST       /monthly-return/cancel-amended-monthly-return/:flowId        controllers.amend.ConfirmCancelAmendmentYesNoController.onSubmitWithId(flowId: UUID)
 
 GET        /amend-monthly-return/what-do-you-want-to-amend-nil          controllers.amend.WhatDoYouWantToAmendNilController.onPageLoad()
 POST       /amend-monthly-return/what-do-you-want-to-amend-nil          controllers.amend.WhatDoYouWantToAmendNilController.onSubmit()

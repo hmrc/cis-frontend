@@ -139,9 +139,8 @@ class AreYouSureYouWantToAmendYesNoController @Inject() (
                 updateRequest  <- toFuture(UpdateMonthlyReturnRequest.fromUserAnswers(updatedAnswers, id))
                 _              <- monthlyReturnService.updateMonthlyReturn(updateRequest)
               } yield Redirect(
-                controllers.amend.routes.AreYouSureYouWantToAmendYesNoController.onPageLoadWithId(flowId)
-              ) // TODO remove above redirect when next page is implemented
-            // yield Redirect(navigator.nextPage(AreYouSureYouWantToAmendYesNoPage(id), mode, updatedAnswers))
+                navigator.nextPage(flowId, AreYouSureYouWantToAmendYesNoPage(id), mode, updatedAnswers)
+              )
 
             case No =>
               for {
@@ -149,9 +148,8 @@ class AreYouSureYouWantToAmendYesNoController @Inject() (
                 ua2 <- Future.fromTry(ua1.set(ReturnTypePage(id), MonthlyAmendedStandardReturn))
                 _   <- sessionRepository.set(ua2)
               } yield Redirect(
-                controllers.amend.routes.AreYouSureYouWantToAmendYesNoController.onPageLoadWithId(flowId)
-              ) // TODO remove above redirect when next page is implemented
-            // yield Redirect(navigator.nextPage(AreYouSureYouWantToAmendYesNoPage(id), mode, ua2))
+                navigator.nextPage(flowId, AreYouSureYouWantToAmendYesNoPage(id), mode, ua2)
+              )
           }
         )
     }

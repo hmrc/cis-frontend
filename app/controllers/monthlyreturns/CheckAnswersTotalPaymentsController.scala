@@ -146,7 +146,7 @@ class CheckAnswersTotalPaymentsController @Inject() (
           Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
 
         case Some(payload) =>
-          monthlyReturnService // TODO DTR-9474: Check if need to update monthlyReturnService to use Id
+          monthlyReturnService
             .updateMonthlyReturnItem(payload)
             .map { _ =>
               val hasCompletedFinalValidation =

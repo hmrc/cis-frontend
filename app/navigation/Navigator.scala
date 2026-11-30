@@ -212,7 +212,7 @@ class Navigator @Inject() () extends Logging {
     case (DeclarationPage(_), _)                                      =>
       _ => controllers.monthlyreturns.routes.CheckYourAnswersController.onPageLoadWithId(flowId)
     // Standard monthly return
-    case (VerifySubcontractorsPage(_), MonthlyStandardReturn)         =>
+    case (VerifySubcontractorsPage(_), _)                             =>
       _ => controllers.monthlyreturns.routes.SubcontractorDetailsAddedController.onPageLoadWithId(flowId, NormalMode)
     case (DateConfirmPaymentsPage(_), MonthlyStandardReturn)          =>
       userAnswers =>
@@ -234,7 +234,17 @@ class Navigator @Inject() () extends Logging {
       userAnswers => navigatorFromEmploymentStatusDeclarationPage(flowId, NormalMode, userAnswers)
     case (VerifiedStatusDeclarationPage(_), _)                        =>
       userAnswers => navigatorFromVerifiedStatusDeclarationPage(flowId, NormalMode, userAnswers)
-    // TODO: Add UUID-scoped amended monthly return navigation.
+    // Amend monthly return
+    case (AreYouSureYouWantToAmendYesNoPage(_), _)                    =>
+      userAnswers =>
+        userAnswers.get(AreYouSureYouWantToAmendYesNoPage(flowId.toString)) match {
+          case Some(value) if value == AreYouSureYouWantToAmendYesNo.Yes =>
+            controllers.monthlyreturns.routes.SubmitInactivityRequestController.onPageLoadWithId(flowId, NormalMode)
+          case _                                                         =>
+            controllers.amend.routes.WhatDoYouWantToAmendStandardController.onPageLoadWithId(flowId)
+        }
+    case (WhichSubcontractorsToAddPage(_), _)                         =>
+      _ => controllers.monthlyreturns.routes.SubcontractorDetailsAddedController.onPageLoadWithId(flowId, NormalMode)
     case (_, _)                                                       => _ => controllers.monthlyreturns.routes.CheckYourAnswersController.onPageLoadWithId(flowId)
   }
 
@@ -256,7 +266,8 @@ class Navigator @Inject() () extends Logging {
       userAnswers => navigatorFromEmploymentStatusDeclarationPage(flowId, CheckMode, userAnswers)
     case (VerifiedStatusDeclarationPage(_), _)                        =>
       userAnswers => navigatorFromVerifiedStatusDeclarationPage(flowId, CheckMode, userAnswers)
-    // TODO: Add UUID-scoped amended monthly return check navigation.
+    case (WhichSubcontractorsToAddPage(_), _)                         =>
+      _ => controllers.monthlyreturns.routes.SubcontractorDetailsAddedController.onPageLoadWithId(flowId, CheckMode)
     case (_, _)                                                       => _ => controllers.monthlyreturns.routes.CheckYourAnswersController.onPageLoadWithId(flowId)
   }
 

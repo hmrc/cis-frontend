@@ -23,13 +23,16 @@ import models.{NormalMode, UserAnswers}
 import models.ReturnType.MonthlyAmendedStandardReturn
 import models.amend.DeleteUnsubmittedMonthlyReturnRequest
 import models.monthlyreturns.{MonthlyReturnDetails, MonthlyReturnResponse}
+import models.agent.AgentClientData
 import navigation.{FakeNavigator, Navigator}
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.{any, eq => eqTo}
-import org.mockito.Mockito.{never, verify, when}
+import org.mockito.Mockito.*
 import org.scalatestplus.mockito.MockitoSugar
 import pages.amend.ConfirmCancelAmendmentYesNoPage
 import pages.monthlyreturns.*
+import pages.agent.AgentClientDataPage
+import play.api.Application
 import play.api.data.Form
 import play.api.http.Status.{NOT_FOUND, PRECONDITION_FAILED}
 import play.api.inject.bind
@@ -41,6 +44,7 @@ import services.{AmendMonthlyReturnService, FormpRdsReconcileService, MonthlyRet
 import uk.gov.hmrc.http.{HeaderCarrier, UpstreamErrorResponse}
 import views.html.amend.ConfirmCancelAmendmentYesNoView
 
+import java.util.UUID
 import java.time.LocalDate
 import scala.concurrent.Future
 
@@ -100,6 +104,50 @@ class ConfirmCancelAmendmentYesNoControllerSpec extends SpecBase with MockitoSug
       .thenReturn(Future.successful(response))
 
     service
+  }
+
+  // Multi-tab
+  private def scopedAnswers(flowId: UUID): UserAnswers = {
+    val id = flowId.toString
+
+    emptyUserAnswers
+      .setOrException(CisIdPage(id), cisId)
+      .setOrException(DateConfirmPaymentsPage(id), LocalDate.of(2026, 4, 1))
+      .setOrException(ReturnTypePage(id), MonthlyAmendedStandardReturn)
+  }
+
+  private def scopedGetUrl(flowId: UUID): String =
+    routes.ConfirmCancelAmendmentYesNoController.onPageLoadWithId(flowId).url
+
+  private def scopedPostUrl(flowId: UUID): String =
+    routes.ConfirmCancelAmendmentYesNoController.onSubmitWithId(flowId).url
+
+  private def scopedApplication(
+    userAnswers: UserAnswers,
+    monthlyReturnService: MonthlyReturnService = monthlyReturnServiceMock(),
+    amendService: AmendMonthlyReturnService = mock[AmendMonthlyReturnService],
+    reconcileService: FormpRdsReconcileService = mock[FormpRdsReconcileService],
+    isAgent: Boolean = false
+  ): (Application, SessionRepository) = {
+    val repository = mock[SessionRepository]
+
+    when(repository.set(any[UserAnswers]))
+      .thenReturn(Future.successful(true))
+
+    val application = applicationBuilder(
+      userAnswers = Some(userAnswers),
+      isAgent = isAgent,
+      formpRdsReconcileService = reconcileService
+    )
+      .configure("features.multi-tab-enabled" -> true)
+      .overrides(
+        bind[SessionRepository].toInstance(repository),
+        bind[MonthlyReturnService].toInstance(monthlyReturnService),
+        bind[AmendMonthlyReturnService].toInstance(amendService)
+      )
+      .build()
+
+    (application, repository)
   }
 
   "ConfirmCancelAmendmentYesNo Controller" - {
@@ -539,6 +587,388 @@ class ConfirmCancelAmendmentYesNoControllerSpec extends SpecBase with MockitoSug
 
         status(result) mustEqual SEE_OTHER
         redirectLocation(result).value mustEqual controllers.routes.JourneyRecoveryController.onPageLoad().url
+      }
+    }
+
+    // Multi-tab
+    "in a UUID-scoped journey" - {
+
+      "must return OK with the scoped form action and clear only the current confirmation answer" in {
+        val flowId  = UUID.randomUUID()
+        val id      = flowId.toString
+        val otherId = UUID.randomUUID().toString
+
+        val userAnswers = scopedAnswers(flowId)
+          .setOrException(ConfirmCancelAmendmentYesNoPage(id), true)
+          .setOrException(ConfirmCancelAmendmentYesNoPage(otherId), true)
+          .setOrException(ConfirmCancelAmendmentYesNoPage, true)
+
+        val monthlyReturnService = monthlyReturnServiceMock()
+
+        val (application, repository) =
+          scopedApplication(userAnswers, monthlyReturnService)
+
+        running(application) {
+          val request = FakeRequest(GET, scopedGetUrl(flowId))
+          val result  = route(application, request).value
+          val view    = application.injector.instanceOf[ConfirmCancelAmendmentYesNoView]
+
+          status(result) mustEqual OK
+
+          contentAsString(result) mustEqual view(
+            form,
+            monthYear,
+            Some(routes.ConfirmCancelAmendmentYesNoController.onSubmitWithId(flowId))
+          )(request, messages(application)).toString
+
+          val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+
+          verify(repository).set(captor.capture())
+
+          val saved = captor.getValue
+
+          saved.get(ConfirmCancelAmendmentYesNoPage(id)) mustBe None
+          saved.get(ConfirmCancelAmendmentYesNoPage(otherId)) mustBe Some(true)
+          saved.get(ConfirmCancelAmendmentYesNoPage) mustBe Some(true)
+
+          verify(monthlyReturnService)
+            .retrieveAllMonthlyReturns(eqTo(cisId))(any[HeaderCarrier])
+        }
+      }
+
+      "must return Bad Request with the scoped form action when invalid data is submitted" in {
+        val flowId = UUID.randomUUID()
+
+        val amendService     = mock[AmendMonthlyReturnService]
+        val reconcileService = mock[FormpRdsReconcileService]
+
+        val (application, repository) = scopedApplication(
+          scopedAnswers(flowId),
+          amendService = amendService,
+          reconcileService = reconcileService
+        )
+
+        running(application) {
+          val request = FakeRequest(POST, scopedPostUrl(flowId))
+            .withFormUrlEncodedBody(("value", ""))
+
+          val result    = route(application, request).value
+          val boundForm = form.bind(Map("value" -> ""))
+          val view      = application.injector.instanceOf[ConfirmCancelAmendmentYesNoView]
+
+          status(result) mustEqual BAD_REQUEST
+
+          contentAsString(result) mustEqual view(
+            boundForm,
+            monthYear,
+            Some(routes.ConfirmCancelAmendmentYesNoController.onSubmitWithId(flowId))
+          )(request, messages(application)).toString
+
+          verify(repository, never()).set(any[UserAnswers])
+          verifyNoInteractions(amendService, reconcileService)
+        }
+      }
+
+      "must redirect to scoped SubcontractorDetailsAdded without deleting the amendment when No is submitted" in {
+        val flowId  = UUID.randomUUID()
+        val id      = flowId.toString
+        val otherId = UUID.randomUUID().toString
+
+        val userAnswers = scopedAnswers(flowId)
+          .setOrException(ConfirmCancelAmendmentYesNoPage(otherId), true)
+          .setOrException(ConfirmCancelAmendmentYesNoPage, true)
+
+        val amendService     = mock[AmendMonthlyReturnService]
+        val reconcileService = mock[FormpRdsReconcileService]
+
+        val (application, repository) = scopedApplication(
+          userAnswers,
+          amendService = amendService,
+          reconcileService = reconcileService
+        )
+
+        running(application) {
+          val request = FakeRequest(POST, scopedPostUrl(flowId))
+            .withFormUrlEncodedBody(("value", "false"))
+
+          val result = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+
+          redirectLocation(result).value mustEqual
+            controllers.monthlyreturns.routes.SubcontractorDetailsAddedController
+              .onPageLoadWithId(flowId, NormalMode)
+              .url
+
+          val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+
+          verify(repository).set(captor.capture())
+
+          val saved = captor.getValue
+
+          saved.get(ConfirmCancelAmendmentYesNoPage(id)) mustBe Some(false)
+          saved.get(ConfirmCancelAmendmentYesNoPage(otherId)) mustBe Some(true)
+          saved.get(ConfirmCancelAmendmentYesNoPage) mustBe Some(true)
+
+          saved.get(DateConfirmPaymentsPage(id)) mustBe Some(LocalDate.of(2026, 4, 1))
+
+          verifyNoInteractions(amendService, reconcileService)
+        }
+      }
+
+      Seq(false, true).foreach { isAgent =>
+        s"must reconcile and delete only the scoped amendment when Yes is submitted and isAgent is $isAgent" in {
+          val flowId  = UUID.randomUUID()
+          val id      = flowId.toString
+          val otherId = UUID.randomUUID().toString
+
+          val userAnswers = scopedAnswers(flowId)
+            .setOrException(ContractorNamePage(id), "Current Contractor")
+            .setOrException(
+              AgentClientDataPage(id),
+              AgentClientData(cisId, "123", "AB456", Some("Current Contractor"))
+            )
+            .setOrException(CisIdPage(otherId), "2")
+            .setOrException(DateConfirmPaymentsPage(otherId), LocalDate.of(2026, 5, 1))
+            .setOrException(ReturnTypePage(otherId), MonthlyAmendedStandardReturn)
+            .setOrException(ConfirmCancelAmendmentYesNoPage(otherId), false)
+            .setOrException(
+              AgentClientDataPage(otherId),
+              AgentClientData("2", "456", "CD789", Some("Other Contractor"))
+            )
+            .setOrException(CisIdPage, "3")
+            .setOrException(DateConfirmPaymentsPage, LocalDate.of(2026, 6, 1))
+            .setOrException(ReturnTypePage, models.ReturnType.MonthlyStandardReturn)
+            .setOrException(ContractorNamePage, "Legacy Contractor")
+            .setOrException(ConfirmCancelAmendmentYesNoPage, false)
+            .setOrException(
+              AgentClientDataPage,
+              AgentClientData("3", "789", "EF123", Some("Legacy Contractor"))
+            )
+
+          val amendService         = mock[AmendMonthlyReturnService]
+          val reconcileService     = mock[FormpRdsReconcileService]
+          val monthlyReturnService = monthlyReturnServiceMock()
+
+          when(reconcileService.reconcile(any(), any(), any())(any[HeaderCarrier]))
+            .thenReturn(Future.unit)
+
+          when(
+            amendService.deleteUnsubmittedMonthlyReturn(
+              any[DeleteUnsubmittedMonthlyReturnRequest]()
+            )(any[HeaderCarrier])
+          ).thenReturn(Future.unit)
+
+          val (application, repository) = scopedApplication(
+            userAnswers,
+            monthlyReturnService = monthlyReturnService,
+            amendService = amendService,
+            reconcileService = reconcileService,
+            isAgent = isAgent
+          )
+
+          running(application) {
+            val request = FakeRequest(POST, scopedPostUrl(flowId))
+              .withFormUrlEncodedBody(("value", "true"))
+
+            val result    = route(application, request).value
+            val appConfig = application.injector.instanceOf[FrontendAppConfig]
+
+            status(result) mustEqual SEE_OTHER
+
+            redirectLocation(result).value mustEqual
+              appConfig.returnsLandingPageUrl(cisId, Some("Current Contractor"))
+
+            val expectedTaxOfficeNumber =
+              if (isAgent) "123" else "taxOfficeNumber"
+
+            val expectedTaxOfficeReference =
+              if (isAgent) "AB456" else "taxOfficeReference"
+
+            val order = org.mockito.Mockito.inOrder(reconcileService, amendService)
+
+            order
+              .verify(reconcileService)
+              .reconcile(
+                eqTo(cisId),
+                eqTo(expectedTaxOfficeNumber),
+                eqTo(expectedTaxOfficeReference)
+              )(any[HeaderCarrier])
+
+            val deleteCaptor =
+              ArgumentCaptor.forClass(classOf[DeleteUnsubmittedMonthlyReturnRequest])
+
+            order
+              .verify(amendService)
+              .deleteUnsubmittedMonthlyReturn(deleteCaptor.capture())(any[HeaderCarrier])
+
+            deleteCaptor.getValue mustBe DeleteUnsubmittedMonthlyReturnRequest(
+              instanceId = cisId,
+              taxYear = 2026,
+              taxMonth = 4,
+              amendment = "Y"
+            )
+
+            verify(monthlyReturnService)
+              .retrieveAllMonthlyReturns(eqTo(cisId))(any[HeaderCarrier])
+
+            val answersCaptor = ArgumentCaptor.forClass(classOf[UserAnswers])
+
+            verify(repository).set(answersCaptor.capture())
+
+            val saved = answersCaptor.getValue
+
+            saved.get(ConfirmCancelAmendmentYesNoPage(id)) mustBe Some(true)
+            saved.get(ConfirmCancelAmendmentYesNoPage(otherId)) mustBe Some(false)
+            saved.get(ConfirmCancelAmendmentYesNoPage) mustBe Some(false)
+
+            saved.get(CisIdPage(otherId)) mustBe Some("2")
+            saved.get(CisIdPage) mustBe Some("3")
+
+            saved.get(DateConfirmPaymentsPage(id)) mustBe
+              Some(LocalDate.of(2026, 4, 1))
+
+            saved.get(DateConfirmPaymentsPage(otherId)) mustBe
+              Some(LocalDate.of(2026, 5, 1))
+
+            saved.get(DateConfirmPaymentsPage) mustBe
+              Some(LocalDate.of(2026, 6, 1))
+          }
+        }
+      }
+
+      "must redirect to JourneyRecovery when the scoped tax period is missing even if a legacy date exists" in {
+        val flowId = UUID.randomUUID()
+        val id     = flowId.toString
+
+        val userAnswers = scopedAnswers(flowId)
+          .remove(DateConfirmPaymentsPage(id))
+          .get
+          .setOrException(DateConfirmPaymentsPage, LocalDate.of(2026, 4, 1))
+
+        val monthlyReturnService = mock[MonthlyReturnService]
+        val amendService         = mock[AmendMonthlyReturnService]
+        val reconcileService     = mock[FormpRdsReconcileService]
+
+        val (application, repository) = scopedApplication(
+          userAnswers,
+          monthlyReturnService = monthlyReturnService,
+          amendService = amendService,
+          reconcileService = reconcileService
+        )
+
+        running(application) {
+          val getResult =
+            route(application, FakeRequest(GET, scopedGetUrl(flowId))).value
+
+          status(getResult) mustEqual SEE_OTHER
+          redirectLocation(getResult).value mustEqual
+            controllers.routes.JourneyRecoveryController.onPageLoad().url
+
+          val postResult = route(
+            application,
+            FakeRequest(POST, scopedPostUrl(flowId))
+              .withFormUrlEncodedBody(("value", "true"))
+          ).value
+
+          status(postResult) mustEqual SEE_OTHER
+          redirectLocation(postResult).value mustEqual
+            controllers.routes.JourneyRecoveryController.onPageLoad().url
+
+          verify(repository, never()).set(any[UserAnswers])
+
+          verifyNoInteractions(
+            monthlyReturnService,
+            amendService,
+            reconcileService
+          )
+        }
+      }
+
+      Seq(
+        ("SUBMITTED", "Y"),
+        ("STARTED", "N")
+      ).foreach { case (returnStatus, amendment) =>
+        s"must not allow scoped cancellation when status is $returnStatus and amendment is $amendment" in {
+          val flowId = UUID.randomUUID()
+
+          val response = cancellableMonthlyReturnResponse.copy(
+            monthlyReturnList = Seq(
+              cancellableMonthlyReturnResponse.monthlyReturnList.head.copy(
+                status = Some(returnStatus),
+                amendment = Some(amendment)
+              )
+            )
+          )
+
+          val amendService     = mock[AmendMonthlyReturnService]
+          val reconcileService = mock[FormpRdsReconcileService]
+
+          val (application, repository) = scopedApplication(
+            scopedAnswers(flowId),
+            monthlyReturnService = monthlyReturnServiceMock(response),
+            amendService = amendService,
+            reconcileService = reconcileService
+          )
+
+          running(application) {
+            val getResult =
+              route(application, FakeRequest(GET, scopedGetUrl(flowId))).value
+
+            status(getResult) mustEqual SEE_OTHER
+            redirectLocation(getResult).value mustEqual
+              controllers.routes.JourneyRecoveryController.onPageLoad().url
+
+            val postResult = route(
+              application,
+              FakeRequest(POST, scopedPostUrl(flowId))
+                .withFormUrlEncodedBody(("value", "true"))
+            ).value
+
+            status(postResult) mustEqual SEE_OTHER
+            redirectLocation(postResult).value mustEqual
+              controllers.routes.JourneyRecoveryController.onPageLoad().url
+
+            verify(repository, never()).set(any[UserAnswers])
+            verifyNoInteractions(amendService, reconcileService)
+          }
+        }
+      }
+
+      Seq(PRECONDITION_FAILED, NOT_FOUND).foreach { errorStatus =>
+        s"must not delete the scoped amendment when reconciliation fails with $errorStatus" in {
+          val flowId = UUID.randomUUID()
+
+          val amendService     = mock[AmendMonthlyReturnService]
+          val reconcileService = mock[FormpRdsReconcileService]
+
+          when(reconcileService.reconcile(any(), any(), any())(any[HeaderCarrier]))
+            .thenReturn(
+              Future.failed(
+                UpstreamErrorResponse("Missing known facts", errorStatus, errorStatus)
+              )
+            )
+
+          val (application, _) = scopedApplication(
+            scopedAnswers(flowId),
+            amendService = amendService,
+            reconcileService = reconcileService
+          )
+
+          running(application) {
+            val request = FakeRequest(POST, scopedPostUrl(flowId))
+              .withFormUrlEncodedBody(("value", "true"))
+
+            val result = route(application, request).value
+
+            status(result) mustEqual SEE_OTHER
+
+            redirectLocation(result).value mustEqual
+              controllers.routes.UnauthorisedOrganisationAffinityController.onPageLoad().url
+
+            verifyNoInteractions(amendService)
+          }
+        }
       }
     }
   }

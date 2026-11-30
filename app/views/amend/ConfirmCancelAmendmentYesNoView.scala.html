@@ -15,6 +15,7 @@
  *@
 
 @import viewmodels.LegendSize
+@import play.api.mvc.Call
 
 @this(
     layout: templates.Layout,
@@ -26,13 +27,14 @@
 
 @(
     form: Form[_],
-    monthYear: String
+    monthYear: String,
+    formAction: Option[Call] = None
 )(implicit request: Request[_], messages: Messages)
 
 @layout(pageTitle = title(form, messages("amend.confirmCancelAmendmentYesNo.title", monthYear))) {
 
     @formHelper(
-        action = controllers.amend.routes.ConfirmCancelAmendmentYesNoController.onSubmit(),
+        action = formAction.getOrElse(controllers.amend.routes.ConfirmCancelAmendmentYesNoController.onSubmit()),
         Symbol("autoComplete") -> "off"
     ) {
 

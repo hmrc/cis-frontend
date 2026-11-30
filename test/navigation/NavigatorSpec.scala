@@ -536,6 +536,30 @@ class NavigatorSpec extends SpecBase {
 
     "in UUID-scoped journey" - {
 
+      Seq(
+        MonthlyStandardReturn,
+        MonthlyAmendedStandardReturn,
+        MonthlyAmendedNilReturn
+      ).foreach { returnType =>
+        Seq(NormalMode, CheckMode).foreach { mode =>
+          s"must go from scoped WhichSubcontractorsToAddPage to SubcontractorDetailsAdded in $mode for $returnType" in {
+            val flowId = UUID.randomUUID()
+            val id     = flowId.toString
+
+            val ua = scopedUserAnswers(flowId, returnType)
+              .setOrException(WhichSubcontractorsToAddPage(id), Set("1"))
+
+            navigator.nextPage(
+              flowId,
+              WhichSubcontractorsToAddPage(id),
+              mode,
+              ua
+            ) mustBe controllers.monthlyreturns.routes.SubcontractorDetailsAddedController
+              .onPageLoadWithId(flowId, mode)
+          }
+        }
+      }
+
       "in Normal mode" - {
 
         "must go from DateConfirmPaymentsPage to SubmitInactivityRequestController" in {
@@ -797,6 +821,79 @@ class NavigatorSpec extends SpecBase {
             NormalMode,
             ua
           ) mustBe controllers.monthlyreturns.routes.CheckYourAnswersController.onPageLoadWithId(flowId)
+        }
+
+        "must go from scoped AreYouSureYouWantToAmendYesNoPage to SubmitInactivityRequestController when Yes" in {
+          val flowId = UUID.randomUUID()
+          val id     = flowId.toString
+
+          val ua = scopedUserAnswers(flowId, MonthlyAmendedNilReturn)
+            .setOrException(
+              AreYouSureYouWantToAmendYesNoPage(id),
+              AreYouSureYouWantToAmendYesNo.Yes
+            )
+
+          navigator.nextPage(
+            flowId,
+            AreYouSureYouWantToAmendYesNoPage(id),
+            NormalMode,
+            ua
+          ) mustBe controllers.monthlyreturns.routes.SubmitInactivityRequestController
+            .onPageLoadWithId(flowId, NormalMode)
+        }
+
+        "must go from scoped AreYouSureYouWantToAmendYesNoPage to WhatDoYouWantToAmendStandardController when No" in {
+          val flowId = UUID.randomUUID()
+          val id     = flowId.toString
+
+          val ua = scopedUserAnswers(flowId, MonthlyAmendedStandardReturn)
+            .setOrException(
+              AreYouSureYouWantToAmendYesNoPage(id),
+              AreYouSureYouWantToAmendYesNo.No
+            )
+
+          navigator.nextPage(
+            flowId,
+            AreYouSureYouWantToAmendYesNoPage(id),
+            NormalMode,
+            ua
+          ) mustBe controllers.amend.routes.WhatDoYouWantToAmendStandardController
+            .onPageLoadWithId(flowId)
+        }
+
+        "must navigate using the confirmation answer belonging to the current flowId" in {
+          val firstFlowId  = UUID.randomUUID()
+          val secondFlowId = UUID.randomUUID()
+
+          val firstId  = firstFlowId.toString
+          val secondId = secondFlowId.toString
+
+          val ua = scopedUserAnswers(firstFlowId, MonthlyAmendedNilReturn)
+            .setOrException(ReturnTypePage(secondId), MonthlyAmendedStandardReturn)
+            .setOrException(
+              AreYouSureYouWantToAmendYesNoPage(firstId),
+              AreYouSureYouWantToAmendYesNo.Yes
+            )
+            .setOrException(
+              AreYouSureYouWantToAmendYesNoPage(secondId),
+              AreYouSureYouWantToAmendYesNo.No
+            )
+
+          navigator.nextPage(
+            firstFlowId,
+            AreYouSureYouWantToAmendYesNoPage(firstId),
+            NormalMode,
+            ua
+          ) mustBe controllers.monthlyreturns.routes.SubmitInactivityRequestController
+            .onPageLoadWithId(firstFlowId, NormalMode)
+
+          navigator.nextPage(
+            secondFlowId,
+            AreYouSureYouWantToAmendYesNoPage(secondId),
+            NormalMode,
+            ua
+          ) mustBe controllers.amend.routes.WhatDoYouWantToAmendStandardController
+            .onPageLoadWithId(secondFlowId)
         }
       }
 

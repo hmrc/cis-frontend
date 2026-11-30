@@ -263,12 +263,12 @@ class ConfirmSubcontractorRemovalController @Inject() (
 
       case Some(payload) =>
         (for {
-          _ <- monthlyReturnService.deleteMonthlyReturnItem(payload)
-
-          // TODO DTR-9475/DTR-9476: Update scoped WhichSubcontractorsToAddPage for amendment journeys.
-          updatedAnswers <- Future.fromTry(ua.remove(SelectedSubcontractorForFlowPage(subJourneyId, index)))
-
-          _ <- sessionRepository.set(updatedAnswers)
+          _              <- monthlyReturnService.deleteMonthlyReturnItem(payload)
+          selectedIds     = ua.get(WhichSubcontractorsToAddPage(subJourneyId))
+                              .getOrElse(Set.empty) - payload.subcontractorId.toString
+          ua1            <- Future.fromTry(ua.set(WhichSubcontractorsToAddPage(subJourneyId), selectedIds))
+          updatedAnswers <- Future.fromTry(ua1.remove(SelectedSubcontractorForFlowPage(subJourneyId, index)))
+          _              <- sessionRepository.set(updatedAnswers)
         } yield redirectAfterDeleteWithId(updatedAnswers, flowId))
           .recover { case e =>
             logger.error(
@@ -291,8 +291,7 @@ class ConfirmSubcontractorRemovalController @Inject() (
           .exists(_.originalReturnType == MonthlyAmendedStandardReturn)
 
     if (subs.isEmpty && isStandardAmendment) {
-      // TODO DTR-9475/DTR-9476: Implement UUID-scoped amendment navigation.
-      Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
+      Redirect(controllers.amend.routes.WhatDoYouWantToAmendStandardController.onPageLoadWithId(flowId))
     } else if (subs.isEmpty) {
       Redirect(controllers.monthlyreturns.routes.SelectSubcontractorsController.onPageLoadWithId(flowId, None))
     } else {

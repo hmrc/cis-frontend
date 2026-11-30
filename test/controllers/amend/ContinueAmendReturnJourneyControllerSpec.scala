@@ -605,11 +605,13 @@ class ContinueAmendReturnJourneyControllerSpec extends SpecBase with MockitoSuga
               any[GetMonthlyReturnForEditRequest]
             )(any[HeaderCarrier])
 
-            val id = idCaptor.getValue
+            val id     = idCaptor.getValue
+            val flowId = UUID.fromString(id)
 
-            // TODO: Update to SubcontractorDetailsAddedController.onPageLoadWithId once it exists.
             redirectLocation(res).value mustBe
-              controllers.routes.JourneyRecoveryController.onPageLoad().url
+              controllers.monthlyreturns.routes.SubcontractorDetailsAddedController
+                .onPageLoadWithId(flowId, NormalMode)
+                .url
 
             val saved = lastSaved(repo)
             saved.get(MonthlyFinalValidationSourcePage(id)) mustBe Some(

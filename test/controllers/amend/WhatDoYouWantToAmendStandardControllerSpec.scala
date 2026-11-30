@@ -25,7 +25,7 @@ import models.monthlyreturns.{GetAllMonthlyReturnDetailsResponse, MonthlyReturn,
 import models.ReturnType.MonthlyAmendedStandardReturn
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentCaptor
-import org.mockito.Mockito.{times, verify, when}
+import org.mockito.Mockito.*
 import org.scalatestplus.mockito.MockitoSugar
 import pages.amend.*
 import pages.finalvalidations.*
@@ -551,6 +551,24 @@ class WhatDoYouWantToAmendStandardControllerSpec extends SpecBase with MockitoSu
       val mockMonthlyReturnService      = mock[MonthlyReturnService]
       val mockAmendMonthlyReturnService = mock[AmendMonthlyReturnService]
 
+      val otherId = UUID.randomUUID().toString
+
+      val userAnswers = scopedBaseAnswers
+        .setOrException(FinalValidationDraftIdPage(id), "current-draft")
+        .setOrException(FinalValidationDraftIdPage(otherId), "other-draft")
+        .setOrException(FinalValidationDraftIdPage, "legacy-draft")
+        .setOrException(MonthlyFinalValidationContinuationPage(id), NormalMode.toString)
+        .setOrException(MonthlyFinalValidationContinuationPage(otherId), NormalMode.toString)
+        .setOrException(MonthlyFinalValidationContinuationPage, NormalMode.toString)
+        .setOrException(
+          MonthlyFinalValidationSourcePage(otherId),
+          MonthlyFinalValidationSource.SelectSubcontractors
+        )
+        .setOrException(
+          MonthlyFinalValidationSourcePage,
+          MonthlyFinalValidationSource.SelectSubcontractors
+        )
+
       when(mockSessionRepository.set(any())) thenReturn Future.successful(true)
 
       when(mockMonthlyReturnService.retrieveMonthlyReturnForEditDetails(any())(any())) thenReturn
@@ -559,6 +577,79 @@ class WhatDoYouWantToAmendStandardControllerSpec extends SpecBase with MockitoSu
       when(
         mockAmendMonthlyReturnService.startStandardAmendment(any[UserAnswers](), any[String]())(any())
       ) thenReturn Future.successful(Right(()))
+
+      val application =
+        applicationBuilder(userAnswers = Some(userAnswers))
+          .configure("features.multi-tab-enabled" -> true)
+          .overrides(
+            bind[SessionRepository].toInstance(mockSessionRepository),
+            bind[MonthlyReturnService].toInstance(mockMonthlyReturnService),
+            bind[AmendMonthlyReturnService].toInstance(mockAmendMonthlyReturnService)
+          )
+          .build()
+
+      running(application) {
+        val request =
+          FakeRequest(POST, routes.WhatDoYouWantToAmendStandardController.onSubmitWithId(flowId).url)
+            .withFormUrlEncodedBody(
+              ("value", WhatDoYouWantToAmendStandard.AmendPaymentOrSubcontractorDetails.toString)
+            )
+
+        val result = route(application, request).value
+
+        status(result) mustEqual SEE_OTHER
+
+        redirectLocation(result).value mustEqual
+          controllers.monthlyreturns.routes.SubcontractorDetailsAddedController
+            .onPageLoadWithId(flowId, NormalMode)
+            .url
+
+        verify(mockAmendMonthlyReturnService)
+          .startStandardAmendment(any[UserAnswers](), any[String]())(any())
+
+        val userAnswersCaptor = ArgumentCaptor.forClass(classOf[UserAnswers])
+
+        verify(mockSessionRepository, times(2)).set(userAnswersCaptor.capture())
+
+        val savedAnswers = userAnswersCaptor.getAllValues.get(1)
+
+        savedAnswers.get(SelectedSubcontractorPage.all(id)).value.values.map(_.id).toSeq mustEqual Seq(1L)
+        savedAnswers.get(WhichSubcontractorsToAddPage(id)) mustBe Some(Set("1"))
+        savedAnswers.get(SelectedSubcontractorPage.all) mustBe None
+
+        savedAnswers.get(FinalValidationDraftIdPage(id)) mustBe None
+        savedAnswers.get(MonthlyFinalValidationContinuationPage(id)) mustBe None
+        savedAnswers.get(MonthlyFinalValidationSourcePage(id)) mustBe Some(
+          MonthlyFinalValidationSource.WhichSubcontractorsToAdd(NormalMode.toString)
+        )
+
+        savedAnswers.get(FinalValidationDraftIdPage(otherId)) mustBe Some("other-draft")
+        savedAnswers.get(MonthlyFinalValidationContinuationPage(otherId)) mustBe Some(NormalMode.toString)
+        savedAnswers.get(MonthlyFinalValidationSourcePage(otherId)) mustBe Some(
+          MonthlyFinalValidationSource.SelectSubcontractors
+        )
+
+        savedAnswers.get(FinalValidationDraftIdPage) mustBe Some("legacy-draft")
+        savedAnswers.get(MonthlyFinalValidationContinuationPage) mustBe Some(NormalMode.toString)
+        savedAnswers.get(MonthlyFinalValidationSourcePage) mustBe Some(
+          MonthlyFinalValidationSource.SelectSubcontractors
+        )
+
+        savedAnswers.get(DateConfirmPaymentsPage(id)) mustBe Some(taxDate)
+      }
+    }
+
+    "must redirect to scoped AreYouSureYouWantToAmendYesNo when amending to a nil return" in {
+
+      val mockSessionRepository         = mock[SessionRepository]
+      val mockMonthlyReturnService      = mock[MonthlyReturnService]
+      val mockAmendMonthlyReturnService = mock[AmendMonthlyReturnService]
+
+      when(mockSessionRepository.set(any[UserAnswers]))
+        .thenReturn(Future.successful(true))
+
+      when(mockMonthlyReturnService.retrieveMonthlyReturnForEditDetails(any())(any()))
+        .thenReturn(Future.successful(mockMonthlyReturn))
 
       val application =
         applicationBuilder(userAnswers = Some(scopedBaseAnswers))
@@ -571,25 +662,87 @@ class WhatDoYouWantToAmendStandardControllerSpec extends SpecBase with MockitoSu
           .build()
 
       running(application) {
-        val request =
-          FakeRequest(POST, routes.WhatDoYouWantToAmendStandardController.onSubmitWithId(flowId).url)
-            .withFormUrlEncodedBody(("value", WhatDoYouWantToAmendStandard.AmendPaymentOrSubcontractorDetails.toString))
+        val request = FakeRequest(
+          POST,
+          routes.WhatDoYouWantToAmendStandardController.onSubmitWithId(flowId).url
+        ).withFormUrlEncodedBody(
+          ("value", WhatDoYouWantToAmendStandard.AmendToNilReturn.toString)
+        )
 
         val result = route(application, request).value
 
         status(result) mustEqual SEE_OTHER
-        redirectLocation(result).value mustEqual controllers.routes.JourneyRecoveryController.onPageLoad().url
 
-        verify(mockAmendMonthlyReturnService).startStandardAmendment(any[UserAnswers](), any[String]())(any())
+        redirectLocation(result).value mustEqual
+          controllers.amend.routes.AreYouSureYouWantToAmendYesNoController.onPageLoadWithId(flowId).url
 
-        val userAnswersCaptor = ArgumentCaptor.forClass(classOf[UserAnswers])
-        verify(mockSessionRepository, times(2)).set(userAnswersCaptor.capture())
+        val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
 
-        val savedAnswers = userAnswersCaptor.getAllValues.get(1)
+        verify(mockSessionRepository).set(captor.capture())
 
-        savedAnswers.get(SelectedSubcontractorPage.all(id)).value.values.map(_.id).toSeq mustEqual Seq(1L)
-        savedAnswers.get(WhichSubcontractorsToAddPage(id)) mustBe Some(Set("1"))
-        savedAnswers.get(SelectedSubcontractorPage.all) mustBe None
+        captor.getValue.get(WhatDoYouWantToAmendStandardPage(id)) mustBe Some(
+          WhatDoYouWantToAmendStandard.AmendToNilReturn
+        )
+
+        captor.getValue.get(DateConfirmPaymentsPage(id)) mustBe Some(taxDate)
+
+        verifyNoInteractions(mockAmendMonthlyReturnService)
+      }
+    }
+
+    "must redirect to scoped WhichSubcontractorsToAdd when no subcontractors are preselected" in {
+
+      val mockSessionRepository         = mock[SessionRepository]
+      val mockMonthlyReturnService      = mock[MonthlyReturnService]
+      val mockAmendMonthlyReturnService = mock[AmendMonthlyReturnService]
+
+      when(mockSessionRepository.set(any[UserAnswers]))
+        .thenReturn(Future.successful(true))
+
+      when(mockMonthlyReturnService.retrieveMonthlyReturnForEditDetails(any())(any()))
+        .thenReturn(
+          Future.successful(
+            mockMonthlyReturn.copy(monthlyReturnItems = Nil)
+          )
+        )
+
+      val application =
+        applicationBuilder(userAnswers = Some(scopedBaseAnswers))
+          .configure("features.multi-tab-enabled" -> true)
+          .overrides(
+            bind[SessionRepository].toInstance(mockSessionRepository),
+            bind[MonthlyReturnService].toInstance(mockMonthlyReturnService),
+            bind[AmendMonthlyReturnService].toInstance(mockAmendMonthlyReturnService)
+          )
+          .build()
+
+      running(application) {
+        val request = FakeRequest(
+          POST,
+          routes.WhatDoYouWantToAmendStandardController.onSubmitWithId(flowId).url
+        ).withFormUrlEncodedBody(
+          ("value", WhatDoYouWantToAmendStandard.AmendPaymentOrSubcontractorDetails.toString)
+        )
+
+        val result = route(application, request).value
+
+        status(result) mustEqual SEE_OTHER
+
+        redirectLocation(result).value mustEqual
+          controllers.amend.routes.WhichSubcontractorsToAddController
+            .onPageLoadWithId(flowId, NormalMode)
+            .url
+
+        val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+
+        verify(mockSessionRepository).set(captor.capture())
+
+        captor.getValue.get(SelectedSubcontractorPage.all(id)) mustBe
+          Some(Map.empty[Int, models.monthlyreturns.SelectedSubcontractor])
+
+        captor.getValue.get(DateConfirmPaymentsPage(id)) mustBe Some(taxDate)
+
+        verifyNoInteractions(mockAmendMonthlyReturnService)
       }
     }
 

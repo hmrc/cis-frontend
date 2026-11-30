@@ -388,16 +388,16 @@ class ContinueReturnJourneyControllerSpec extends SpecBase with MockitoSugar {
     "continueReturnJourneyWithCisId" - {
 
       "must preserve existing answers and redirect to the next scoped page" in {
-        val mockService = mock[MonthlyReturnService]
+        val mockService     = mock[MonthlyReturnService]
         val mockSessionRepo = mock[SessionRepository]
         val mockTaxpayerSvc = mock[CisTaxpayerService]
-        val mockReconcile = mock[FormpRdsReconcileService]
-        val mockNavigator = mock[Navigator]
-        val taxpayer = mock[CisTaxpayer]
-        val otherId = UUID.randomUUID().toString
+        val mockReconcile   = mock[FormpRdsReconcileService]
+        val mockNavigator   = mock[Navigator]
+        val taxpayer        = mock[CisTaxpayer]
+        val otherId         = UUID.randomUUID().toString
 
         val existingAnswers = UserAnswers("id").setOrException(CisIdPage(otherId), "OTHER-CIS")
-        val nextPage = controllers.routes.JourneyRecoveryController.onPageLoad()
+        val nextPage        = controllers.routes.JourneyRecoveryController.onPageLoad()
 
         when(taxpayer.uniqueId).thenReturn("CIS-123")
         when(taxpayer.taxOfficeNumber).thenReturn("123")
@@ -426,7 +426,7 @@ class ContinueReturnJourneyControllerSpec extends SpecBase with MockitoSugar {
         when(
           mockNavigator.nextPage(
             any[UUID],
-            eqTo(DateConfirmPaymentsPage),
+            any[DateConfirmPaymentsPage],
             eqTo(NormalMode),
             any[UserAnswers]
           )
@@ -456,7 +456,7 @@ class ContinueReturnJourneyControllerSpec extends SpecBase with MockitoSugar {
 
           status(result) mustBe SEE_OTHER
 
-          val idCaptor = ArgumentCaptor.forClass(classOf[String])
+          val idCaptor      = ArgumentCaptor.forClass(classOf[String])
           val requestCaptor = ArgumentCaptor.forClass(classOf[GetMonthlyReturnForEditRequest])
           val answersCaptor = ArgumentCaptor.forClass(classOf[UserAnswers])
 
@@ -468,15 +468,15 @@ class ContinueReturnJourneyControllerSpec extends SpecBase with MockitoSugar {
 
           verify(mockSessionRepo).set(answersCaptor.capture())
 
-          val id = idCaptor.getValue
+          val id     = idCaptor.getValue
           val flowId = UUID.fromString(id)
-          val saved = answersCaptor.getValue
+          val saved  = answersCaptor.getValue
 
           redirectLocation(result).value mustBe nextPage.url
 
           verify(mockNavigator).nextPage(
             flowId,
-            DateConfirmPaymentsPage,
+            DateConfirmPaymentsPage(id),
             NormalMode,
             saved
           )

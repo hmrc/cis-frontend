@@ -292,18 +292,14 @@ class WhatDoYouWantToAmendStandardController @Inject() (
 
     value match {
       case WhatDoYouWantToAmendStandard.AmendToNilReturn =>
-        // TODO: Replace with AreYouSureYouWantToAmendYesNoController.onPageLoadWithId(flowId) when available.
-        logger.warn(
-          "[WhatDoYouWantToAmendStandardController] Temporary redirect to JourneyRecovery: multi-tab standard-to-nil amendment endpoint not yet implemented"
+        Future.successful(
+          Redirect(controllers.amend.routes.AreYouSureYouWantToAmendYesNoController.onPageLoadWithId(flowId))
         )
-        Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
 
       case WhatDoYouWantToAmendStandard.AmendPaymentOrSubcontractorDetails if preselectedSubcontractors.isEmpty =>
-        // TODO: Replace with WhichSubcontractorsToAddController.onPageLoadWithId(flowId, NormalMode) when available.
-        logger.warn(
-          "[WhatDoYouWantToAmendStandardController] Temporary redirect to JourneyRecovery: multi-tab subcontractor selection endpoint not yet implemented"
+        Future.successful(
+          Redirect(controllers.amend.routes.WhichSubcontractorsToAddController.onPageLoadWithId(flowId, NormalMode))
         )
-        Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
 
       case WhatDoYouWantToAmendStandard.AmendPaymentOrSubcontractorDetails =>
         amendMonthlyReturnService.startStandardAmendment(userAnswers, id).flatMap {
@@ -318,14 +314,13 @@ class WhatDoYouWantToAmendStandardController @Inject() (
 
             for {
               ua3   <- Future.fromTry(userAnswers.set(WhichSubcontractorsToAddPage(id), subcontractorIds))
-              // TODO: Add UUID-scoped Final Validation support when multi-tab Final Validation is implemented.
               ua4   <- Future.fromTry(
                          ua3
-                           .remove(FinalValidationDraftIdPage)
-                           .flatMap(_.remove(MonthlyFinalValidationContinuationPage))
+                           .remove(FinalValidationDraftIdPage(id))
+                           .flatMap(_.remove(MonthlyFinalValidationContinuationPage(id)))
                            .flatMap(
                              _.set(
-                               MonthlyFinalValidationSourcePage,
+                               MonthlyFinalValidationSourcePage(id),
                                MonthlyFinalValidationSource.WhichSubcontractorsToAdd(NormalMode.toString)
                              )
                            )
@@ -333,11 +328,10 @@ class WhatDoYouWantToAmendStandardController @Inject() (
               saved <- sessionRepository.set(ua4)
             } yield
               if (saved) {
-                // TODO: Replace with SubcontractorDetailsAddedController.onPageLoadWithId(flowId, NormalMode) when available.
-                logger.warn(
-                  "[WhatDoYouWantToAmendStandardController] Temporary redirect to JourneyRecovery: multi-tab subcontractor details added endpoint not yet implemented"
+                Redirect(
+                  controllers.monthlyreturns.routes.SubcontractorDetailsAddedController
+                    .onPageLoadWithId(flowId, NormalMode)
                 )
-                Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
               } else {
                 logger.error("[WhatDoYouWantToAmendStandard] Failed to save multi-tab amendment details")
                 Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())

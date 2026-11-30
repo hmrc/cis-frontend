@@ -262,7 +262,7 @@ class ContinueReturnJourneyController @Inject() (
                   sessionRepository.set(withSource).flatMap { _ =>
                     reconcileScopedReturn(
                       taxpayer,
-                      Redirect(navigator.nextPage(flowId, DateConfirmPaymentsPage, NormalMode, withSource))
+                      Redirect(navigator.nextPage(flowId, DateConfirmPaymentsPage(id), NormalMode, withSource))
                     )
                   }
                 }

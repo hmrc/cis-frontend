@@ -246,9 +246,10 @@ class ContinueAmendReturnJourneyController @Inject() (
                       result.hasSubcontractors
                     ) match {
                       case (_, false, true) =>
-                        // TODO: Redirect to SubcontractorDetailsAddedController.onPageLoadWithId(flowId, NormalMode)
-                        // once SubcontractorDetailsAddedController is multi-tab enabled.
-                        Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
+                        Redirect(
+                          controllers.monthlyreturns.routes.SubcontractorDetailsAddedController
+                            .onPageLoadWithId(flowId, NormalMode)
+                        )
 
                       case (_, false, false) =>
                         Redirect(
