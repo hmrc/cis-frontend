@@ -157,6 +157,26 @@ class SubcontractorDetailsAddedControllerSpec extends SpecBase with MockitoSugar
       }
     }
 
+    "must return OK on GET in NormalMode when CheckMode Final Validation has completed" in {
+      val ua = uaWithSubcontractors(1 -> completeSub(1001L, "TyneWear Ltd"))
+        .setOrException(OriginalSubcontractorCountPage, 3)
+        .setOrException(AllSubcontractorDetailsAdded, true)
+        .setOrException(MonthlyFinalValidationContinuationPage, CheckMode.toString)
+
+      val svc = mock[MonthlyReturnService]
+      stubIsEditable(svc)
+
+      val application = buildApp(ua, Some(svc))
+
+      running(application) {
+        val request = FakeRequest(GET, getUrl)
+        val result  = route(application, request).value
+
+        status(result) mustBe OK
+        contentAsString(result) must include(postUrl)
+      }
+    }
+
     "must redirect to ReviewSubcontractorDetails on GET when a Final Validation draft exists" in {
       val ua  = uaWithSubcontractors(1 -> completeSub(1001L, "TyneWear Ltd"))
         .setOrException(FinalValidationDraftIdPage, "draft-123")
