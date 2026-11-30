@@ -314,8 +314,18 @@ POST       /amend-monthly-return/which-subcontractors-to-add            controll
 GET        /amend-monthly-return/change-which-subcontractors-to-add     controllers.amend.WhichSubcontractorsToAddController.onPageLoad(mode: Mode = CheckMode)
 POST       /amend-monthly-return/change-which-subcontractors-to-add     controllers.amend.WhichSubcontractorsToAddController.onSubmit(mode: Mode = CheckMode)
 
+# Multi-tab
+GET        /amend-monthly-return/which-subcontractors-to-add/:flowId          controllers.amend.WhichSubcontractorsToAddController.onPageLoadWithId(flowId: UUID, mode: Mode = NormalMode)
+POST       /amend-monthly-return/which-subcontractors-to-add/:flowId          controllers.amend.WhichSubcontractorsToAddController.onSubmitWithId(flowId: UUID, mode: Mode = NormalMode)
+GET        /amend-monthly-return/change-which-subcontractors-to-add/:flowId   controllers.amend.WhichSubcontractorsToAddController.onPageLoadWithId(flowId: UUID, mode: Mode = CheckMode)
+POST       /amend-monthly-return/change-which-subcontractors-to-add/:flowId   controllers.amend.WhichSubcontractorsToAddController.onSubmitWithId(flowId: UUID, mode: Mode = CheckMode)
+
 GET        /monthly-return/cancel-amended-monthly-return                controllers.amend.ConfirmCancelAmendmentYesNoController.onPageLoad()
 POST       /monthly-return/cancel-amended-monthly-return                controllers.amend.ConfirmCancelAmendmentYesNoController.onSubmit()
+
+# Multi-tab
+GET        /monthly-return/cancel-amended-monthly-return/:flowId        controllers.amend.ConfirmCancelAmendmentYesNoController.onPageLoadWithId(flowId: UUID)
+POST       /monthly-return/cancel-amended-monthly-return/:flowId        controllers.amend.ConfirmCancelAmendmentYesNoController.onSubmitWithId(flowId: UUID)
 
 GET        /amend-monthly-return/what-do-you-want-to-amend-nil          controllers.amend.WhatDoYouWantToAmendNilController.onPageLoad()
 POST       /amend-monthly-return/what-do-you-want-to-amend-nil          controllers.amend.WhatDoYouWantToAmendNilController.onSubmit()
@@ -327,17 +337,21 @@ POST       /amend-monthly-return/what-do-you-want-to-amend-nil/:flowId          
 GET        /manage-cis-return/amend-monthly-return/confirm-amendments   controllers.amend.ConfirmAmendmentController.onPageLoad(handoffId: String)
 POST       /manage-cis-return/amend-monthly-return/confirm-amendments   controllers.amend.ConfirmAmendmentController.onSubmit()
 
-#DTR-9475
+#Multi-tab
 GET        /manage-cis-return/amend-monthly-return/confirm-amendments/multi-tab   controllers.amend.ConfirmAmendmentController.onPageLoadMultiTab(handoffId: String)
 POST       /manage-cis-return/amend-monthly-return/confirm-amendments/multi-tab   controllers.amend.ConfirmAmendmentController.onSubmitMultiTab(handoffId: String)
 
 GET        /amend-monthly-return/what-do-you-want-to-amend-standard     controllers.amend.WhatDoYouWantToAmendStandardController.onPageLoad()
 POST       /amend-monthly-return/what-do-you-want-to-amend-standard     controllers.amend.WhatDoYouWantToAmendStandardController.onSubmit()
 
+# Multi-tab
+GET        /amend-monthly-return/what-do-you-want-to-amend-standard/:flowId     controllers.amend.WhatDoYouWantToAmendStandardController.onPageLoadWithId(flowId: UUID)
+POST       /amend-monthly-return/what-do-you-want-to-amend-standard/:flowId     controllers.amend.WhatDoYouWantToAmendStandardController.onSubmitWithId(flowId: UUID)
+
 GET        /amend-monthly-return/are-you-sure-you-want-to-amend                 controllers.amend.AreYouSureYouWantToAmendYesNoController.onPageLoad(mode: Mode = NormalMode)
 POST       /amend-monthly-return/are-you-sure-you-want-to-amend                 controllers.amend.AreYouSureYouWantToAmendYesNoController.onSubmit(mode: Mode = NormalMode)
 
-# DTR-9475
+# Multi-tab
 GET        /amend-monthly-return/are-you-sure-you-want-to-amend/:flowId         controllers.amend.AreYouSureYouWantToAmendYesNoController.onPageLoadWithId(flowId: UUID, mode: Mode = NormalMode)
 POST       /amend-monthly-return/are-you-sure-you-want-to-amend/:flowId         controllers.amend.AreYouSureYouWantToAmendYesNoController.onSubmitWithId(flowId: UUID, mode: Mode = NormalMode)
 

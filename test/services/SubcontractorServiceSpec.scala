@@ -661,6 +661,135 @@ class SubcontractorServiceSpec extends SpecBase {
         model.status mustBe Some("STARTED")
       }
     }
+
+    "uses the scoped selection without reading legacy or other journey answers" in {
+      val id      = "flow-1"
+      val otherId = "flow-2"
+
+      val response = mkResponse(
+        items = Seq(mkItem(1001L)),
+        subs = Seq(
+          mkSubcontractor(id = 1L, ref = Some(1001L), verified = Some("N"), verificationDate = None, lastMrDate = None),
+          mkSubcontractor(id = 2L, ref = Some(2002L), verified = Some("N"), verificationDate = None, lastMrDate = None),
+          mkSubcontractor(id = 3L, ref = Some(3003L), verified = Some("N"), verificationDate = None, lastMrDate = None)
+        )
+      )
+
+      when(
+        monthlyReturnService.retrieveMonthlyReturnForEditDetails(any[GetMonthlyReturnForEditRequest])(
+          any[HeaderCarrier]
+        )
+      ).thenReturn(Future.successful(response))
+
+      val ua = emptyUserAnswers
+        .setOrException(WhichSubcontractorsToAddPage, Set("1"))
+        .setOrException(WhichSubcontractorsToAddPage(id), Set("2"))
+        .setOrException(WhichSubcontractorsToAddPage(otherId), Set("3"))
+
+      val modelF = service.buildAmendWhichSubcontractorsPage(
+        cisId = "1",
+        taxMonth = 1,
+        taxYear = 2026,
+        userAnswers = Some(ua),
+        isAmendment = true,
+        id = id
+      )
+
+      whenReady(modelF) { model =>
+        model.preSelectedIds mustBe Set("2")
+        model.status mustBe Some("STARTED")
+      }
+    }
+
+    "uses monthly return items when the scoped selection is missing" in {
+      val id      = "flow-1"
+      val otherId = "flow-2"
+
+      val response = mkResponse(
+        items = Seq(mkItem(1001L)),
+        subs = Seq(
+          mkSubcontractor(
+            id = 1L,
+            ref = Some(1001L),
+            verified = Some("N"),
+            verificationDate = None,
+            lastMrDate = None
+          ),
+          mkSubcontractor(
+            id = 2L,
+            ref = Some(2002L),
+            verified = Some("N"),
+            verificationDate = None,
+            lastMrDate = None
+          )
+        )
+      )
+
+      when(
+        monthlyReturnService.retrieveMonthlyReturnForEditDetails(any[GetMonthlyReturnForEditRequest])(
+          any[HeaderCarrier]
+        )
+      ).thenReturn(Future.successful(response))
+
+      val ua = emptyUserAnswers
+        .setOrException(WhichSubcontractorsToAddPage, Set("2"))
+        .setOrException(WhichSubcontractorsToAddPage(otherId), Set("2"))
+
+      val modelF = service.buildAmendWhichSubcontractorsPage(
+        cisId = "1",
+        taxMonth = 1,
+        taxYear = 2026,
+        userAnswers = Some(ua),
+        isAmendment = true,
+        id = id
+      )
+
+      whenReady(modelF) { model =>
+        model.preSelectedIds mustBe Set("1")
+        model.status mustBe Some("STARTED")
+      }
+    }
+
+    "preserves an explicitly empty scoped selection" in {
+      val id = "flow-1"
+
+      val response = mkResponse(
+        items = Seq(mkItem(1001L)),
+        subs = Seq(
+          mkSubcontractor(
+            id = 1L,
+            ref = Some(1001L),
+            verified = Some("N"),
+            verificationDate = None,
+            lastMrDate = None
+          )
+        )
+      )
+
+      when(
+        monthlyReturnService.retrieveMonthlyReturnForEditDetails(any[GetMonthlyReturnForEditRequest])(
+          any[HeaderCarrier]
+        )
+      ).thenReturn(Future.successful(response))
+
+      val ua = emptyUserAnswers
+        .setOrException(WhichSubcontractorsToAddPage, Set("1"))
+        .setOrException(WhichSubcontractorsToAddPage(id), Set.empty[String])
+
+      val modelF = service.buildAmendWhichSubcontractorsPage(
+        cisId = "1",
+        taxMonth = 1,
+        taxYear = 2026,
+        userAnswers = Some(ua),
+        isAmendment = true,
+        id = id
+      )
+
+      whenReady(modelF) { model =>
+        model.preSelectedIds mustBe Set.empty[String]
+        model.status mustBe Some("STARTED")
+      }
+    }
   }
 
   "SubcontractorService.getSelectedSubcontractorsForFinalValidation" - {

@@ -1003,5 +1003,217 @@ class SubcontractorDetailsAddedControllerSpec extends SpecBase with MockitoSugar
         savedAnswers.get(MonthlyFinalValidationContinuationPage) mustBe Some(CheckMode.toString)
       }
     }
+
+    // Multi-tab
+    "must redirect to scoped confirm cancel amendment page when cancel amendment is selected with ID" in {
+      val ua = uaWithScopedSubcontractor
+        .setOrException(ReturnTypePage(subJourneyId), MonthlyAmendedStandardReturn)
+
+      val application = buildApp(ua, multiTabEnabled = true)
+
+      running(application) {
+        val request = FakeRequest(
+          GET,
+          controllers.monthlyreturns.routes.SubcontractorDetailsAddedController
+            .onCancelAmendmentWithId(flowId)
+            .url
+        )
+
+        val result = route(application, request).value
+
+        status(result) mustBe SEE_OTHER
+
+        redirectLocation(result).value mustBe
+          controllers.amend.routes.ConfirmCancelAmendmentYesNoController
+            .onPageLoadWithId(flowId)
+            .url
+      }
+    }
+
+    "must redirect to scoped MRAR06 Standard on GET when in amendment mode and no subcontractors remain" in {
+      val ua = uaWithScopedSubcontractor
+        .setOrException(ReturnTypePage(subJourneyId), MonthlyAmendedStandardReturn)
+        .remove(SelectedSubcontractorForFlowPage(subJourneyId, 1))
+        .get
+
+      val svc = mock[MonthlyReturnService]
+      stubIsEditable(svc)
+
+      val application = buildApp(
+        ua,
+        monthlyReturnService = Some(svc),
+        multiTabEnabled = true
+      )
+
+      running(application) {
+        val request = FakeRequest(GET, getUrlWithId)
+        val result  = route(application, request).value
+
+        status(result) mustBe SEE_OTHER
+
+        redirectLocation(result).value mustBe
+          controllers.amend.routes.WhatDoYouWantToAmendStandardController
+            .onPageLoadWithId(flowId)
+            .url
+      }
+    }
+
+    "must redirect to scoped MRAR06 Standard on POST when in amendment mode and no subcontractors remain" in {
+      val ua = uaWithScopedSubcontractor
+        .setOrException(ReturnTypePage(subJourneyId), MonthlyAmendedStandardReturn)
+        .remove(SelectedSubcontractorForFlowPage(subJourneyId, 1))
+        .get
+
+      val application = buildApp(
+        ua,
+        multiTabEnabled = true
+      )
+
+      running(application) {
+        val request = FakeRequest(POST, postUrlWithId)
+          .withFormUrlEncodedBody("value" -> "true")
+
+        val result = route(application, request).value
+
+        status(result) mustBe SEE_OTHER
+
+        redirectLocation(result).value mustBe
+          controllers.amend.routes.WhatDoYouWantToAmendStandardController
+            .onPageLoadWithId(flowId)
+            .url
+      }
+    }
+
+    Seq(NormalMode, CheckMode).foreach { mode =>
+      s"must redirect to scoped WhichSubcontractorsToAdd on POST Yes for a resumed standard return in $mode" in {
+        val mockSessionRepository = mock[SessionRepository]
+
+        when(mockSessionRepository.set(any[UserAnswers]))
+          .thenReturn(Future.successful(true))
+
+        val otherId = UUID.randomUUID().toString
+
+        val ua = uaWithScopedSubcontractor
+          .setOrException(IsResumedMonthlyReturnPage(subJourneyId), true)
+          .setOrException(MonthlyFinalValidationContinuationPage(subJourneyId), mode.toString)
+          .setOrException(MonthlyFinalValidationContinuationPage, CheckMode.toString)
+          .setOrException(MonthlyFinalValidationContinuationPage(otherId), NormalMode.toString)
+          .setOrException(AllSubcontractorDetailsAdded, true)
+          .setOrException(AllSubcontractorDetailsAdded(otherId), true)
+          .setOrException(IsResumedMonthlyReturnPage, false)
+
+        val application = buildApp(
+          ua,
+          sessionRepository = Some(mockSessionRepository),
+          multiTabEnabled = true
+        )
+
+        running(application) {
+          val request = FakeRequest(
+            POST,
+            controllers.monthlyreturns.routes.SubcontractorDetailsAddedController
+              .onSubmitWithId(flowId, mode)
+              .url
+          ).withFormUrlEncodedBody("value" -> "true")
+
+          val result = route(application, request).value
+
+          status(result) mustBe SEE_OTHER
+
+          redirectLocation(result).value mustBe
+            controllers.amend.routes.WhichSubcontractorsToAddController
+              .onPageLoadWithId(flowId, mode)
+              .url
+
+          val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+
+          verify(mockSessionRepository).set(captor.capture())
+
+          val savedAnswers = captor.getValue
+
+          savedAnswers.get(MonthlyFinalValidationContinuationPage(subJourneyId)) mustBe None
+          savedAnswers.get(AllSubcontractorDetailsAdded(subJourneyId)) mustBe Some(false)
+          savedAnswers.get(IsResumedMonthlyReturnPage(subJourneyId)) mustBe Some(true)
+
+          savedAnswers.get(DateConfirmPaymentsPage(subJourneyId)) mustBe
+            Some(LocalDate.of(2025, 10, 1))
+
+          // Legacy answers remain unchanged
+          savedAnswers.get(MonthlyFinalValidationContinuationPage) mustBe Some(CheckMode.toString)
+          savedAnswers.get(AllSubcontractorDetailsAdded) mustBe Some(true)
+          savedAnswers.get(IsResumedMonthlyReturnPage) mustBe Some(false)
+
+          // Other journey answers remain unchanged
+          savedAnswers.get(MonthlyFinalValidationContinuationPage(otherId)) mustBe Some(NormalMode.toString)
+          savedAnswers.get(AllSubcontractorDetailsAdded(otherId)) mustBe Some(true)
+        }
+      }
+    }
+
+    Seq(NormalMode, CheckMode).foreach { mode =>
+      s"must redirect to scoped WhichSubcontractorsToAdd on POST Yes for an amended standard return in $mode" in {
+        val mockSessionRepository = mock[SessionRepository]
+
+        when(mockSessionRepository.set(any[UserAnswers]))
+          .thenReturn(Future.successful(true))
+
+        val otherId = UUID.randomUUID().toString
+
+        val ua = uaWithScopedSubcontractor
+          .setOrException(ReturnTypePage(subJourneyId), MonthlyAmendedStandardReturn)
+          .setOrException(MonthlyFinalValidationContinuationPage(subJourneyId), mode.toString)
+          .setOrException(MonthlyFinalValidationContinuationPage, CheckMode.toString)
+          .setOrException(MonthlyFinalValidationContinuationPage(otherId), NormalMode.toString)
+          .setOrException(AllSubcontractorDetailsAdded, true)
+          .setOrException(AllSubcontractorDetailsAdded(otherId), true)
+          .setOrException(ReturnTypePage, MonthlyStandardReturn)
+
+        val application = buildApp(
+          ua,
+          sessionRepository = Some(mockSessionRepository),
+          multiTabEnabled = true
+        )
+
+        running(application) {
+          val request = FakeRequest(
+            POST,
+            controllers.monthlyreturns.routes.SubcontractorDetailsAddedController
+              .onSubmitWithId(flowId, mode)
+              .url
+          ).withFormUrlEncodedBody("value" -> "true")
+
+          val result = route(application, request).value
+
+          status(result) mustBe SEE_OTHER
+
+          redirectLocation(result).value mustBe
+            controllers.amend.routes.WhichSubcontractorsToAddController
+              .onPageLoadWithId(flowId, mode)
+              .url
+
+          val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+
+          verify(mockSessionRepository).set(captor.capture())
+
+          val savedAnswers = captor.getValue
+
+          savedAnswers.get(MonthlyFinalValidationContinuationPage(subJourneyId)) mustBe None
+          savedAnswers.get(AllSubcontractorDetailsAdded(subJourneyId)) mustBe Some(false)
+          savedAnswers.get(ReturnTypePage(subJourneyId)) mustBe Some(MonthlyAmendedStandardReturn)
+
+          savedAnswers.get(DateConfirmPaymentsPage(subJourneyId)) mustBe
+            Some(LocalDate.of(2025, 10, 1))
+
+          // Legacy answers remain unchanged
+          savedAnswers.get(MonthlyFinalValidationContinuationPage) mustBe Some(CheckMode.toString)
+          savedAnswers.get(AllSubcontractorDetailsAdded) mustBe Some(true)
+          savedAnswers.get(ReturnTypePage) mustBe Some(MonthlyStandardReturn)
+
+          // Other journey answers remain unchanged
+          savedAnswers.get(MonthlyFinalValidationContinuationPage(otherId)) mustBe Some(NormalMode.toString)
+          savedAnswers.get(AllSubcontractorDetailsAdded(otherId)) mustBe Some(true)
+        }
+      }
+    }
   }
 }

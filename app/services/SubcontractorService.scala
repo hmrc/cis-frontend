@@ -199,6 +199,42 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
     userAnswers: Option[UserAnswers] = None,
     isAmendment: Boolean = true
   )(implicit hc: HeaderCarrier): Future[WhichSubcontractorsToAddPageModel] =
+    buildAmendWhichSubcontractorsPageInternal(
+      cisId,
+      taxMonth,
+      taxYear,
+      userAnswers,
+      isAmendment,
+      None
+    )
+
+  // Multi-tab: Build the amendment subcontractor page model for an ID-scoped journey.
+  def buildAmendWhichSubcontractorsPage(
+    cisId: String,
+    taxMonth: Int,
+    taxYear: Int,
+    userAnswers: Option[UserAnswers],
+    isAmendment: Boolean,
+    id: String
+  )(implicit hc: HeaderCarrier): Future[WhichSubcontractorsToAddPageModel] =
+    buildAmendWhichSubcontractorsPageInternal(
+      cisId,
+      taxMonth,
+      taxYear,
+      userAnswers,
+      isAmendment,
+      Some(id)
+    )
+
+  // Multi-tab: Shared implementation for legacy and ID-scoped amendment journeys.
+  private def buildAmendWhichSubcontractorsPageInternal(
+    cisId: String,
+    taxMonth: Int,
+    taxYear: Int,
+    userAnswers: Option[UserAnswers],
+    isAmendment: Boolean,
+    id: Option[String]
+  )(implicit hc: HeaderCarrier): Future[WhichSubcontractorsToAddPageModel] =
     monthlyReturnService
       .retrieveMonthlyReturnForEditDetails(GetMonthlyReturnForEditRequest(cisId, taxMonth, taxYear, isAmendment))
       .map { data =>
@@ -214,8 +250,15 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
             )
           }
 
+        val selectedIds = id match {
+          case Some(value) =>
+            userAnswers.flatMap(_.get(pages.amend.WhichSubcontractorsToAddPage(value)))
+          case None        =>
+            userAnswers.flatMap(_.get(pages.amend.WhichSubcontractorsToAddPage))
+        }
+
         val preSelectedIds: Set[String] =
-          userAnswers.flatMap(_.get(pages.amend.WhichSubcontractorsToAddPage)) match {
+          selectedIds match {
             case Some(ids) => ids
             case None      =>
               val knownIds     = data.subcontractors.map(_.subcontractorId).toSet

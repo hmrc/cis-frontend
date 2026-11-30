@@ -20,7 +20,7 @@ import controllers.actions.*
 import controllers.helpers.SubmissionViewDataSupport
 import models.{CheckMode, ReturnType, UserAnswers}
 import models.monthlyreturns.UpdateMonthlyReturnRequest
-import models.requests.{CisIdDataRequest, DataRequest}
+import models.requests.CisIdDataRequest
 import pages.monthlyreturns.ReturnTypePage
 import pages.submission.*
 import play.api.Logging
@@ -162,28 +162,6 @@ class CheckYourAnswersController @Inject() (
           Future.successful(
             Redirect(controllers.monthlyreturns.routes.AlreadySubmittedController.onPageLoad())
           )
-        } else {
-          block
-        }
-    }
-
-  private def guardCompletedJourneyWithId(block: => Future[Result])(implicit
-    request: DataRequest[_]
-  ): Future[Result] =
-    periodEndFromUserAnswers(request.userAnswers) match {
-      case None =>
-        logger.error(
-          "[CheckYourAnswersController][guardCompletedJourneyWithId] - " +
-            "Unable to determine period end from user answers"
-        )
-        Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
-
-      case Some(periodEnd) =>
-        val yearMonthPeriod = YearMonth.from(periodEnd).toString
-        if (request.userAnswers.get(SubmissionJourneyCompletedPage(yearMonthPeriod)).contains(true)) { // TODO DTR-9474: Check if this needs updated to use id
-          Future.successful(
-            Redirect(controllers.monthlyreturns.routes.AlreadySubmittedController.onPageLoad())
-          ) // TODO DTR-9474: Check if this needs updated to use id
         } else {
           block
         }
