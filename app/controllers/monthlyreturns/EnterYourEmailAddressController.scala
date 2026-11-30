@@ -19,7 +19,7 @@ package controllers.monthlyreturns
 import controllers.actions.*
 import forms.monthlyreturns.EnterYourEmailAddressFormProvider
 import models.Mode
-import models.requests.{CisIdDataRequest, DataRequest}
+import models.requests.CisIdDataRequest
 import navigation.Navigator
 import pages.monthlyreturns.{CisIdPage, ConfirmationByEmailPage, EnterYourEmailAddressPage}
 import play.api.Logging
@@ -93,26 +93,6 @@ class EnterYourEmailAddressController @Inject() (
       case None        =>
         Future.successful(None)
     }
-
-  private def getPrepopulationEmailAddressWithId(flowId: UUID, request: DataRequest[AnyContent])(implicit
-    hc: HeaderCarrier
-  ): Future[Option[String]] = {
-    val subJourneyId = flowId.toString
-    request.userAnswers.get(CisIdPage(subJourneyId)) match {
-      case Some(cisId) =>
-        monthlyReturnService
-          .getSchemeEmail(cisId)
-          .recover { case ex =>
-            logger.warn(
-              s"[EnterYourEmailAddressController][getPrepopulationEmailAddressWithId] - email lookup failed, cisId: $cisId",
-              ex
-            )
-            None
-          }
-      case None        =>
-        Future.successful(None)
-    }
-  }
 
   def onSubmit(mode: Mode): Action[AnyContent] =
     (identify andThen getData andThen requireData andThen requireCisId).async { implicit request =>

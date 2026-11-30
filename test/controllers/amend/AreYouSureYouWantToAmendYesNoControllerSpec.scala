@@ -37,7 +37,7 @@ import repositories.SessionRepository
 import services.{AmendMonthlyReturnService, MonthlyReturnService}
 import views.html.amend.AreYouSureYouWantToAmendYesNoView
 import config.FrontendAppConfig
-import models.{ReturnType, UserAnswers}
+import models.*
 import play.api.Application
 
 import java.util.UUID
@@ -456,9 +456,8 @@ class AreYouSureYouWantToAmendYesNoControllerSpec extends SpecBase with MockitoS
           running(application) {
             val result = route(application, post(flowId, No.toString)).value
 
-            status(result) mustEqual SEE_OTHER
-            // TODO: update when the next page has an ID-scoped route
-            redirectLocation(result).value mustEqual scopedGetUrl(flowId)
+            redirectLocation(result).value mustEqual
+              controllers.amend.routes.WhatDoYouWantToAmendStandardController.onPageLoadWithId(flowId).url
 
             val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
             verify(repository).set(captor.capture())
@@ -487,8 +486,10 @@ class AreYouSureYouWantToAmendYesNoControllerSpec extends SpecBase with MockitoS
             val result = route(application, post(flowId, Yes.toString)).value
 
             status(result) mustEqual SEE_OTHER
-            // TODO: update when the next page has an ID-scoped route
-            redirectLocation(result).value mustEqual scopedGetUrl(flowId)
+            redirectLocation(result).value mustEqual
+              controllers.monthlyreturns.routes.SubmitInactivityRequestController
+                .onPageLoadWithId(flowId, NormalMode)
+                .url
 
             val savedCaptor = ArgumentCaptor.forClass(classOf[UserAnswers])
             verify(repository).set(savedCaptor.capture())
@@ -595,35 +596,68 @@ class AreYouSureYouWantToAmendYesNoControllerSpec extends SpecBase with MockitoS
         }
 
         "must keep another journey's answers when Yes clears the amended standard return journey" in {
-          val flowId      = UUID.randomUUID()
-          val otherFlowId = UUID.randomUUID()
-          val otherId     = scopedId(otherFlowId)
+          val flowId  = UUID.randomUUID()
+          val id      = scopedId(flowId)
+          val otherId = UUID.randomUUID().toString
 
           val amendService         = mock[AmendMonthlyReturnService]
           val monthlyReturnService = mock[MonthlyReturnService]
+
           stubServicesOk(amendService, monthlyReturnService)
 
-          val answers = scopedAnswers(flowId)
-            .set(CisIdPage(otherId), "OTHER-CIS")
-            .success
-            .value
-            .set(ReturnTypePage(otherId), MonthlyStandardReturn)
-            .success
-            .value
+          val subcontractor = models.monthlyreturns.SelectedSubcontractor(
+            id = 1L,
+            name = "Test Subcontractor",
+            totalPaymentsMade = Some(BigDecimal("1000.00")),
+            costOfMaterials = Some(BigDecimal("100.00")),
+            totalTaxDeducted = Some(BigDecimal("180.00"))
+          )
 
-          val (application, repository) = scopedApplication(Some(answers), amendService, monthlyReturnService)
+          val selected = Map(1 -> subcontractor)
+
+          val answers = scopedAnswers(flowId)
+            .setOrException(CisIdPage(otherId), "OTHER-CIS")
+            .setOrException(ReturnTypePage(otherId), MonthlyStandardReturn)
+            .setOrException(SelectedSubcontractorPage.all(id), selected)
+            .setOrException(SelectedSubcontractorPage.all(otherId), selected)
+            .setOrException(SelectedSubcontractorPage.all, selected)
+            .setOrException(EmploymentStatusDeclarationPage(id), true)
+            .setOrException(EmploymentStatusDeclarationPage(otherId), true)
+            .setOrException(EmploymentStatusDeclarationPage, true)
+
+          val (application, repository) =
+            scopedApplication(Some(answers), amendService, monthlyReturnService)
 
           running(application) {
             val result = route(application, post(flowId, Yes.toString)).value
 
             status(result) mustEqual SEE_OTHER
 
+            redirectLocation(result).value mustEqual
+              controllers.monthlyreturns.routes.SubmitInactivityRequestController
+                .onPageLoadWithId(flowId, NormalMode)
+                .url
+
             val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+
             verify(repository).set(captor.capture())
-            val saved  = captor.getValue
+
+            val saved = captor.getValue
+
+            saved.get(SelectedSubcontractorPage.all(id)) mustBe None
+            saved.get(EmploymentStatusDeclarationPage(id)) mustBe None
+
+            saved.get(ReturnTypePage(id)) mustBe Some(MonthlyAmendedNilReturn)
+            saved.get(AreYouSureYouWantToAmendYesNoPage(id)) mustBe Some(Yes)
+            saved.get(DateConfirmPaymentsPage(id)) mustBe Some(LocalDate.of(2025, 1, 1))
 
             saved.get(CisIdPage(otherId)) mustBe Some("OTHER-CIS")
             saved.get(ReturnTypePage(otherId)) mustBe Some(MonthlyStandardReturn)
+            saved.get(SelectedSubcontractorPage.all(otherId)) mustBe Some(selected)
+            saved.get(EmploymentStatusDeclarationPage(otherId)) mustBe Some(true)
+
+            saved.get(SelectedSubcontractorPage.all) mustBe Some(selected)
+            saved.get(EmploymentStatusDeclarationPage) mustBe Some(true)
           }
         }
 

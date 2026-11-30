@@ -404,8 +404,9 @@ class SubcontractorDetailsAddedController @Inject() (
 
         SubcontractorDetailsAddedBuilder.build(request.userAnswers, Option(subJourneyId)) match {
           case None if isAmendmentOnSubmit =>
-            // TODO DTR-9475/DTR-9476: Implement UUID-scoped amendment navigation.
-            Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
+            Future.successful(
+              Redirect(controllers.amend.routes.WhatDoYouWantToAmendStandardController.onPageLoadWithId(flowId))
+            )
           case None                        =>
             logger.error("[SubcontractorDetailsAddedController][onSubmit] - view model build returned None")
             Future.successful(
@@ -506,12 +507,14 @@ class SubcontractorDetailsAddedController @Inject() (
                             )
 
                           case (Some(MonthlyStandardReturn), Some(true)) =>
-                            // TODO DTR-9476: Add UUID-scoped subcontractor selection for resumed standard returns.
-                            Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
+                            Redirect(
+                              controllers.amend.routes.WhichSubcontractorsToAddController.onPageLoadWithId(flowId, mode)
+                            )
 
                           case (Some(returnType), _) if returnType.amendmentFlag == "Y" =>
-                            // TODO DTR-9475/DTR-9476: Add UUID-scoped amended monthly return navigation.
-                            Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
+                            Redirect(
+                              controllers.amend.routes.WhichSubcontractorsToAddController.onPageLoadWithId(flowId, mode)
+                            )
 
                           case _ =>
                             logger.error(
@@ -536,13 +539,13 @@ class SubcontractorDetailsAddedController @Inject() (
 
   def onCancelAmendmentWithId(flowId: UUID): Action[AnyContent] =
     (identify andThen getData andThen requireData andThen multiTabAction.forJourney(flowId)) { implicit request =>
-      // TODO DTR-9475/DTR-9476: Add UUID-scoped amendment cancellation navigation.
-      Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
+      Redirect(controllers.amend.routes.ConfirmCancelAmendmentYesNoController.onPageLoadWithId(flowId))
     }
 
   private def canReuseFinalValidation(continuation: Option[String], mode: Mode): Boolean =
     continuation.contains(mode.toString) ||
-      (mode == CheckMode && continuation.contains(NormalMode.toString))
+      (mode == CheckMode && continuation.contains(NormalMode.toString)) ||
+      (mode == NormalMode && continuation.contains(CheckMode.toString))
 
   private def runFinalValidation(
     cisId: String,
@@ -705,8 +708,7 @@ class SubcontractorDetailsAddedController @Inject() (
             )
 
           case None if returnType.amendmentFlag == "Y" =>
-            // TODO DTR-9475/DTR-9476: Add UUID-scoped amended standard return navigation.
-            Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
+            Redirect(controllers.amend.routes.WhatDoYouWantToAmendStandardController.onPageLoadWithId(flowId))
 
           case None =>
             logger.error("[SubcontractorDetailsAddedController][renderPageWithId] - view model build returned None")

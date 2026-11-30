@@ -18,7 +18,7 @@ package controllers.monthlyreturns
 
 import base.SpecBase
 import forms.monthlyreturns.PaymentDetailsConfirmationFormProvider
-import models.{NormalMode, UserAnswers}
+import models.*
 import models.ReturnType.{MonthlyAmendedStandardReturn, MonthlyStandardReturn}
 import navigation.{FakeNavigator, Navigator}
 import org.mockito.ArgumentMatchers.any
@@ -33,6 +33,7 @@ import play.api.test.Helpers.*
 import repositories.SessionRepository
 import views.html.monthlyreturns.PaymentDetailsConfirmationView
 
+import java.time.LocalDate
 import java.util.UUID
 import scala.concurrent.Future
 
@@ -281,7 +282,7 @@ class PaymentDetailsConfirmationControllerSpec extends SpecBase with MockitoSuga
           routes.PaymentDetailsConfirmationController.onSubmitWithId(flowId, NormalMode)
         )
 
-        val cancelAction = None
+        val cancelAction = Some(routes.PaymentDetailsConfirmationController.onCancelAmendmentWithId(flowId))
 
         status(result) mustEqual OK
         contentAsString(result) mustEqual
@@ -439,7 +440,7 @@ class PaymentDetailsConfirmationControllerSpec extends SpecBase with MockitoSuga
       }
     }
 
-    "must redirect to Journey Recovery when cancelling amendment with ID" in {
+    "must redirect to scoped ConfirmCancelAmendmentYesNo when cancelling amendment with ID" in {
 
       val userAnswers = userAnswersWithId
         .setOrException(ReturnTypePage(subJourneyId), MonthlyAmendedStandardReturn)
@@ -458,9 +459,80 @@ class PaymentDetailsConfirmationControllerSpec extends SpecBase with MockitoSuga
         val result = route(application, request).value
 
         status(result) mustEqual SEE_OTHER
+
         redirectLocation(result).value mustEqual
-          controllers.routes.JourneyRecoveryController.onPageLoad().url
+          controllers.amend.routes.ConfirmCancelAmendmentYesNoController.onPageLoadWithId(flowId).url
       }
     }
+
+    for {
+      mode  <- Seq(NormalMode, CheckMode)
+      value <- Seq(true, false)
+    }
+      s"must redirect correctly when $value is submitted for a scoped amended standard return in $mode" in {
+        val mockSessionRepository = mock[SessionRepository]
+
+        when(mockSessionRepository.set(any[UserAnswers]))
+          .thenReturn(Future.successful(true))
+
+        val otherId = UUID.randomUUID().toString
+        val taxDate = LocalDate.of(2025, 10, 1)
+
+        val userAnswers = userAnswersWithId
+          .setOrException(ReturnTypePage(subJourneyId), MonthlyAmendedStandardReturn)
+          .setOrException(DateConfirmPaymentsPage(subJourneyId), taxDate)
+          .setOrException(PaymentDetailsConfirmationPage(subJourneyId), !value)
+          .setOrException(PaymentDetailsConfirmationPage(otherId), !value)
+          .setOrException(PaymentDetailsConfirmationPage, !value)
+          .setOrException(ReturnTypePage, MonthlyStandardReturn)
+
+        val application =
+          applicationBuilder(userAnswers = Some(userAnswers))
+            .configure("features.multi-tab-enabled" -> true)
+            .overrides(
+              bind[SessionRepository].toInstance(mockSessionRepository)
+            )
+            .build()
+
+        running(application) {
+          val request = FakeRequest(
+            POST,
+            routes.PaymentDetailsConfirmationController
+              .onSubmitWithId(flowId, mode)
+              .url
+          ).withFormUrlEncodedBody("value" -> value.toString)
+
+          val result = route(application, request).value
+
+          val expectedRoute = (mode, value) match {
+            case (NormalMode, true) =>
+              routes.EmploymentStatusDeclarationController
+                .onPageLoadWithId(flowId, NormalMode)
+
+            case (NormalMode, false) =>
+              routes.SubcontractorDetailsAddedController
+                .onPageLoadWithId(flowId, NormalMode)
+
+            case (CheckMode, _) =>
+              routes.CheckYourAnswersController.onPageLoadWithId(flowId)
+          }
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual expectedRoute.url
+
+          val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+
+          verify(mockSessionRepository).set(captor.capture())
+
+          val savedAnswers = captor.getValue
+
+          savedAnswers.get(PaymentDetailsConfirmationPage(subJourneyId)) mustBe Some(value)
+          savedAnswers.get(PaymentDetailsConfirmationPage(otherId)) mustBe Some(!value)
+          savedAnswers.get(PaymentDetailsConfirmationPage) mustBe Some(!value)
+          savedAnswers.get(ReturnTypePage(subJourneyId)) mustBe Some(MonthlyAmendedStandardReturn)
+          savedAnswers.get(ReturnTypePage) mustBe Some(MonthlyStandardReturn)
+          savedAnswers.get(DateConfirmPaymentsPage(subJourneyId)) mustBe Some(taxDate)
+        }
+      }
   }
 }

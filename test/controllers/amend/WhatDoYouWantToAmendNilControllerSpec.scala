@@ -474,8 +474,8 @@ class WhatDoYouWantToAmendNilControllerSpec extends SpecBase with MockitoSugar {
             route(application, post(flowId, WhatDoYouWantToAmendNil.AddPaymentOrSubcontractorDetails.toString)).value
 
           status(result) mustEqual SEE_OTHER
-          // TODO: update when WhichSubcontractorsToAddController.onPageLoadWithId replaces the temp redirect
-          redirectLocation(result).value mustEqual scopedGetUrl(flowId)
+          redirectLocation(result).value mustEqual
+            controllers.amend.routes.WhichSubcontractorsToAddController.onPageLoadWithId(flowId, NormalMode).url
 
           val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
           verify(repository, times(2)).set(captor.capture())
@@ -530,7 +530,6 @@ class WhatDoYouWantToAmendNilControllerSpec extends SpecBase with MockitoSugar {
           val result = route(application, post(flowId, AmendNilReturn.toString)).value
 
           status(result) mustEqual SEE_OTHER
-          // TODO: update when SubmitInactivityRequestController.onPageLoadWithId replaces the temp redirect
           redirectLocation(result).value mustEqual controllers.monthlyreturns.routes.SubmitInactivityRequestController
             .onPageLoadWithId(flowId, NormalMode)
             .url
