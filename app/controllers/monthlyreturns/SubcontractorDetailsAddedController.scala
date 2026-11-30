@@ -544,7 +544,8 @@ class SubcontractorDetailsAddedController @Inject() (
 
   private def canReuseFinalValidation(continuation: Option[String], mode: Mode): Boolean =
     continuation.contains(mode.toString) ||
-      (mode == CheckMode && continuation.contains(NormalMode.toString))
+      (mode == CheckMode && continuation.contains(NormalMode.toString)) ||
+      (mode == NormalMode && continuation.contains(CheckMode.toString))
 
   private def runFinalValidation(
     cisId: String,
