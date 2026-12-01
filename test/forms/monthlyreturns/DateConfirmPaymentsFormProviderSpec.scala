@@ -41,7 +41,7 @@ class DateConfirmPaymentsFormProviderSpec extends DateBehaviours with SpecBase w
 
   ".value" - {
 
-    val currentDate = LocalDate.now()
+    val currentDate = LocalDate.now(clock)
 
     val taxYearStartDate =
       LocalDate.of(
