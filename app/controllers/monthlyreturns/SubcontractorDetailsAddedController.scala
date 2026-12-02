@@ -82,7 +82,7 @@ class SubcontractorDetailsAddedController @Inject() (
                 Future.successful(
                   Redirect(controllers.finalvalidations.routes.ReviewSubcontractorDetailsController.onPageLoad())
                 )
-              } else if (ua.get(MonthlyFinalValidationContinuationPage).contains(mode.toString)) {
+              } else if (canReuseFinalValidation(ua.get(MonthlyFinalValidationContinuationPage), mode)) {
                 Future.successful(renderPage(mode, ua))
               } else {
                 ua.get(MonthlyFinalValidationSourcePage) match {
@@ -259,7 +259,7 @@ class SubcontractorDetailsAddedController @Inject() (
   def onSubmit(mode: Mode): Action[AnyContent] =
     (identify andThen getData andThen requireData andThen requireCisId).async { implicit request =>
       val hasPassedFinalValidation =
-        request.userAnswers.get(MonthlyFinalValidationContinuationPage).contains(mode.toString) &&
+        canReuseFinalValidation(request.userAnswers.get(MonthlyFinalValidationContinuationPage), mode) &&
           request.userAnswers.get(FinalValidationDraftIdPage).isEmpty
 
       if (request.userAnswers.get(ReturnTypePage).isEmpty) {
