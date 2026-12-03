@@ -1034,6 +1034,63 @@ class SubcontractorServiceSpec extends SpecBase {
     }
   }
 
+  "SubcontractorService.resolveIndividualName" - {
+
+    val soleTrader = Some(SubcontractorType.SoleTrader.value)
+    val company    = Some(SubcontractorType.Company.value)
+
+    "returns 'Surname, First' for a sole trader with a middle name" in {
+      val sub = mkNameSubcontractor(subcontractorType = soleTrader, firstName = Some("John"), surname = Some("Smith"))
+      SubcontractorService.resolveIndividualName(sub) mustBe Some("Smith, John")
+    }
+
+    "returns only the surname when there are no other names" in {
+      val sub = mkNameSubcontractor(subcontractorType = soleTrader, surname = Some("Smith"))
+      SubcontractorService.resolveIndividualName(sub) mustBe Some("Smith")
+    }
+
+    "trims names and ignores blank first" in {
+      val sub = mkNameSubcontractor(subcontractorType = soleTrader, firstName = Some("  "), surname = Some("  Smith  "))
+      SubcontractorService.resolveIndividualName(sub) mustBe Some("Smith")
+    }
+
+    "returns None for a sole trader with no surname" in {
+      val sub = mkNameSubcontractor(subcontractorType = soleTrader, firstName = Some("John"))
+      SubcontractorService.resolveIndividualName(sub) mustBe None
+    }
+
+    "returns None for a company even when a surname is present" in {
+      val sub = mkNameSubcontractor(subcontractorType = company, surname = Some("Smith"), tradingName = Some("Acme"))
+      SubcontractorService.resolveIndividualName(sub) mustBe None
+    }
+
+    "returns None when subcontractorType is missing" in {
+      SubcontractorService.resolveIndividualName(mkNameSubcontractor(surname = Some("Smith"))) mustBe None
+    }
+  }
+
+  "SubcontractorService.resolveDisplayName" - {
+
+    "formats a sole trader as 'Surname, First'" in {
+      val sub = mkNameSubcontractor(
+        subcontractorType = Some(SubcontractorType.SoleTrader.value),
+        firstName = Some("John"),
+        surname = Some("Smith")
+      )
+      SubcontractorService.resolveDisplayName(sub) mustBe Some("Smith, John")
+    }
+
+    "falls back to the backend displayName when a sole trader has no surname" in {
+      val sub = mkNameSubcontractor(subcontractorType = Some(SubcontractorType.SoleTrader.value))
+      SubcontractorService.resolveDisplayName(sub) mustBe Some("First-name-and-Surname")
+    }
+
+    "uses the backend displayName for a company" in {
+      val sub = mkNameSubcontractor(subcontractorType = Some(SubcontractorType.Company.value), surname = Some("Smith"))
+      SubcontractorService.resolveDisplayName(sub) mustBe Some("First-name-and-Surname")
+    }
+  }
+
   private def mkNameSubcontractor(
     subcontractorType: Option[String] = None,
     firstName: Option[String] = None,

@@ -20,8 +20,9 @@ import models.monthlyreturns.SelectedSubcontractor
 import models.{CheckMode, NormalMode, UserAnswers}
 import pages.amend.AmendmentDetailsPage
 import pages.monthlyreturns.{OriginalSubcontractorCountPage, SelectedSubcontractorPage}
+import utils.Utils
 
-import java.util.UUID
+import java.util.{Locale, UUID}
 
 object SubcontractorDetailsAddedBuilder {
 
@@ -57,51 +58,54 @@ object SubcontractorDetailsAddedBuilder {
       None
     } else {
       val rows: Seq[SubcontractorDetailsAddedRow] =
-        indexes.flatMap { index =>
-          subcontractorByIndex.get(index).map { sub =>
+        indexes
+          .flatMap { index =>
+            subcontractorByIndex.get(index).map { sub =>
 
-            val added      = detailsAdded(sub)
-            val changeCall =
-              if (added) {
-                id match {
-                  case Some(value) =>
-                    controllers.monthlyreturns.routes.ChangeAnswersTotalPaymentsController
-                      .onPageLoadWithId(UUID.fromString(value), index)
-                  case None        => controllers.monthlyreturns.routes.ChangeAnswersTotalPaymentsController.onPageLoad(index)
+              val added      = detailsAdded(sub)
+              val changeCall =
+                if (added) {
+                  id match {
+                    case Some(value) =>
+                      controllers.monthlyreturns.routes.ChangeAnswersTotalPaymentsController
+                        .onPageLoadWithId(UUID.fromString(value), index)
+                    case None        =>
+                      controllers.monthlyreturns.routes.ChangeAnswersTotalPaymentsController.onPageLoad(index)
+                  }
+                } else {
+                  id match {
+                    case Some(value) =>
+                      controllers.monthlyreturns.routes.PaymentDetailsController
+                        .onPageLoadWithId(UUID.fromString(value), NormalMode, index, None)
+                    case None        =>
+                      controllers.monthlyreturns.routes.PaymentDetailsController.onPageLoad(NormalMode, index, None)
+                  }
                 }
-              } else {
-                id match {
+
+              SubcontractorDetailsAddedRow(
+                index = index,
+                subcontractorId = sub.id,
+                name = sub.name,
+                detailsAdded = added,
+                changeLabel = if (added) { "monthlyreturns.subcontractorDetailsAdded.amend" }
+                else { "monthlyreturns.subcontractorDetailsAdded.add" },
+                changeCall = changeCall,
+                removeCall = id match {
                   case Some(value) =>
-                    controllers.monthlyreturns.routes.PaymentDetailsController
-                      .onPageLoadWithId(UUID.fromString(value), NormalMode, index, None)
-                  case None        =>
-                    controllers.monthlyreturns.routes.PaymentDetailsController.onPageLoad(NormalMode, index, None)
+                    controllers.monthlyreturns.routes.ConfirmSubcontractorRemovalController
+                      .onPageLoadWithId(UUID.fromString(value), CheckMode, index)
+
+                  case None =>
+                    controllers.monthlyreturns.routes.ConfirmSubcontractorRemovalController
+                      .onPageLoad(CheckMode, index)
                 }
-              }
-
-            SubcontractorDetailsAddedRow(
-              index = index,
-              subcontractorId = sub.id,
-              name = sub.name,
-              detailsAdded = added,
-              changeLabel = if (added) { "monthlyreturns.subcontractorDetailsAdded.amend" }
-              else { "monthlyreturns.subcontractorDetailsAdded.add" },
-              changeCall = changeCall,
-              removeCall = id match {
-                case Some(value) =>
-                  controllers.monthlyreturns.routes.ConfirmSubcontractorRemovalController
-                    .onPageLoadWithId(UUID.fromString(value), CheckMode, index)
-
-                case None =>
-                  controllers.monthlyreturns.routes.ConfirmSubcontractorRemovalController
-                    .onPageLoad(CheckMode, index)
-              }
-            )
+              )
+            }
           }
-        }
 
-      val hasIncomplete  = rows.exists(!_.detailsAdded)
-      val addedCount     = rows.size
+      val sortedRows     = Utils.sortByName(rows)
+      val hasIncomplete  = sortedRows(_.name).exists(!_.detailsAdded)
+      val addedCount     = sortedRows(_.name).size
       val notAllSelected = originalSubcontractorCount.forall(_ != addedCount)
 
       val (key, args) = headingKeyAndArgs(addedCount)
@@ -109,7 +113,7 @@ object SubcontractorDetailsAddedBuilder {
         SubcontractorDetailsAddedViewModel(
           headingKey = key,
           headingArgs = args,
-          rows = rows,
+          rows = sortedRows(_.name),
           hasIncomplete = hasIncomplete,
           isAmendment = isAmendment,
           showYesNo = notAllSelected

@@ -160,7 +160,7 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
 
             val viewModel = SelectSubcontractorsViewModel(
               id = subcontractor.subcontractorId.toInt,
-              name = subcontractor.displayName.getOrElse("No name provided"),
+              name = SubcontractorService.resolveDisplayName(subcontractor).getOrElse("No name provided"),
               verificationRequired = required,
               verificationNumber = verificationNumber,
               taxTreatment = taxTreatment
@@ -299,7 +299,7 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
           data.subcontractors.map { sub =>
             AmendSubcontractor(
               id = sub.subcontractorId.toString,
-              name = resolveSubcontractorName(sub)
+              name = SubcontractorService.resolveIndividualName(sub).getOrElse(resolveSubcontractorName(sub))
             )
           }
 
@@ -482,4 +482,19 @@ object SubcontractorService {
       case _                                   =>
         NoNameProvided
     }
+
+  def resolveIndividualName(sub: Subcontractor): Option[String] = {
+    val isIndividual: Boolean = sub.subcontractorType
+      .flatMap(t => Try(SubcontractorType.fromString(t)).toOption)
+      .contains(SubcontractorType.SoleTrader)
+
+    val surname: Option[String]  = if (isIndividual) nonBlank(sub.surname) else None
+    val forename: Option[String] = nonBlank(sub.firstName).orElse(nonBlank(sub.secondName))
+
+    surname.map(s => forename.fold(s)(f => s"$s, $f"))
+  }
+
+  def resolveDisplayName(sub: Subcontractor): Option[String] =
+    resolveIndividualName(sub).orElse(nonBlank(sub.displayName))
+
 }

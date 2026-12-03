@@ -547,7 +547,7 @@ class MonthlyReturnService @Inject() (
             .map { item =>
               SelectedSubcontractor(
                 id = sub.subcontractorId,
-                name = sub.displayName.getOrElse("No name provided"),
+                name = SubcontractorService.resolveDisplayName(sub).getOrElse("No name provided"),
                 totalPaymentsMade = toBigDecimal(item.totalPayments),
                 costOfMaterials = toBigDecimal(item.costOfMaterials),
                 totalTaxDeducted = toBigDecimal(item.totalDeducted)
@@ -953,7 +953,7 @@ class MonthlyReturnService @Inject() (
                        }
                      val resolvedName         =
                        matchedSubcontractor
-                         .flatMap(_.displayName)
+                         .flatMap(SubcontractorService.resolveDisplayName)
                          .getOrElse("No name provided")
 
                      for {
