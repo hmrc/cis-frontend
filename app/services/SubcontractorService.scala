@@ -246,7 +246,7 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
           data.subcontractors.map { sub =>
             AmendSubcontractor(
               id = sub.subcontractorId.toString,
-              name = resolveSubcontractorName(sub)
+              name = SubcontractorService.resolveIndividualName(sub).getOrElse(resolveSubcontractorName(sub))
             )
           }
 
