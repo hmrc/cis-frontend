@@ -19,6 +19,7 @@ package utils
 import uk.gov.hmrc.govukfrontend.views.viewmodels.radios.RadioItem
 
 import scala.util.Try
+import java.util.Locale
 
 object Utils {
   val emptyString  = ""
@@ -35,4 +36,11 @@ object Utils {
       .filter(_.nonEmpty)
       .map(_.replace(",", ""))
       .flatMap(value => Try(BigDecimal(value)).toOption)
+
+  def sortByName[A](items: Seq[A])(name: A => String): Seq[A] =
+    items.sortBy { item =>
+      val n = name(item).trim
+      (n.isEmpty, n.toLowerCase(Locale.UK))
+    }
+
 }
