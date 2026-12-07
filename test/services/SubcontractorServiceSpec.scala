@@ -453,8 +453,13 @@ class SubcontractorServiceSpec extends SpecBase {
     val trust       = Some(SubcontractorType.Trust.value)
     val partnership = Some(SubcontractorType.Partnership.value)
 
-    "returns 'surname, firstName' for a sole trader with both names" in {
-      val sub = mkNameSubcontractor(subcontractorType = soleTrader, firstName = Some("John"), surname = Some("Smith"))
+    "returns 'surname, firstName' for a sole trader with all names" in {
+      val sub = mkNameSubcontractor(
+        subcontractorType = soleTrader,
+        firstName = Some("John"),
+        secondName = Some("Michael"),
+        surname = Some("Smith")
+      )
       SubcontractorService.resolveSubcontractorName(sub) mustBe "Smith, John"
     }
 
@@ -516,6 +521,7 @@ class SubcontractorServiceSpec extends SpecBase {
       val sub = mkNameSubcontractor(
         subcontractorType = soleTrader,
         firstName = Some("  John  "),
+        secondName = Some("  Michael  "),
         surname = Some("  Smith  ")
       )
       SubcontractorService.resolveSubcontractorName(sub) mustBe "Smith, John"
@@ -531,11 +537,11 @@ class SubcontractorServiceSpec extends SpecBase {
       SubcontractorService.resolveSubcontractorName(sub) mustBe "Fallback"
     }
 
-    "does not display the middle name for a sole trader" in {
+    "omits a blank middle name from a sole trader display name" in {
       val sub = mkNameSubcontractor(
         subcontractorType = soleTrader,
         firstName = Some("Alex"),
-        secondName = Some("Jordan"),
+        secondName = Some("  "),
         surname = Some("Smith")
       )
       SubcontractorService.resolveSubcontractorName(sub) mustBe "Smith, Alex"

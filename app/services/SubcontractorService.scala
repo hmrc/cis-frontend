@@ -28,6 +28,7 @@ import scala.util.Try
 import services.SubcontractorService.{TAX_YEAR_START_DAY, TAX_YEAR_START_MONTH, resolveSubcontractorName}
 import uk.gov.hmrc.http.HeaderCarrier
 import utils.Normalise.nonBlank
+import utils.Utils
 import viewmodels.SelectSubcontractorsViewModel
 
 import java.time.{LocalDate, LocalDateTime}
@@ -170,7 +171,7 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
           }
 
         val (subcontractorViewModels, includedLastMonthFlags) =
-          rows.sortBy { case (vm, _) => vm.name.toLowerCase }.unzip
+          Utils.sortByName(rows) { case (vm, _) => vm.name }.unzip
 
         val selectedSubcontractors         = id match {
           case Some(value) => userAnswers.flatMap(_.get(SelectedSubcontractorPage.all(value))).getOrElse(Map.empty)
@@ -297,14 +298,14 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
           data.monthlyReturnItems.flatMap(_.itemResourceReference).toSet
 
         val subcontractors: Seq[AmendSubcontractor] =
-          data.subcontractors
-            .map { sub =>
+          Utils.sortByName(
+            data.subcontractors.map { sub =>
               AmendSubcontractor(
                 id = sub.subcontractorId.toString,
                 name = resolveSubcontractorName(sub)
               )
             }
-            .sortBy(_.name.toLowerCase)
+          )(_.name)
 
         val preSelectedIds: Set[String] =
           userAnswers.flatMap(_.get(pages.amend.WhichSubcontractorsToAddPage(id))) match {
