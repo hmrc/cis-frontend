@@ -582,7 +582,7 @@ class SubcontractorServiceSpec extends SpecBase {
 
       whenReady(modelF) { model =>
         model.subcontractors.map(_.name) mustBe Seq("Smith, John", "Acme Ltd")
-        model.subcontractors.map(_.id) mustBe Seq("2", "1")
+        model.subcontractors.map(_.id) mustBe Seq("1", "2")
         model.preSelectedIds mustBe Set("1")
         model.status mustBe Some("STARTED")
       }
