@@ -22,11 +22,15 @@ class UtilsSpec extends SpecBase {
 
   "Utils.sortByName" - {
 
-    "should sort A-Z case-insensitively, with surname-first names ordered by surname and blank names last" in {
-      val names = Seq("Smith, John", "", "acme Ltd", "Brown, Amy", "Zed Builders")
+    "should sort accented names alongside their base letter rather than after Z" in {
+      Utils.sortByName(Seq("Zane Ltd", "Édith Co", "Adams"))(identity) mustBe
+        Seq("Adams", "Édith Co", "Zane Ltd")
+    }
 
-      Utils.sortByName(names)(identity) mustBe
-        Seq("acme Ltd", "Brown, Amy", "Smith, John", "Zed Builders", "")
+    "should sort blank names last and preserve the order of case-insensitive matches" in {
+      val names = Seq("delta", "Delta", "", "alpha")
+
+      Utils.sortByName(names)(identity) mustBe Seq("alpha", "delta", "Delta", "")
     }
   }
 }

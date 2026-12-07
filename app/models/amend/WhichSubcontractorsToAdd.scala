@@ -21,6 +21,7 @@ import uk.gov.hmrc.govukfrontend.views.viewmodels.checkboxes.CheckboxItem
 import uk.gov.hmrc.govukfrontend.views.viewmodels.content.Text
 import viewmodels.govuk.checkbox._
 import models.monthlyreturns.Subcontractor as CisSubcontractor
+import utils.Utils
 
 case class Subcontractor(id: String, name: String)
 
@@ -38,7 +39,7 @@ case class WhichSubcontractorsToAddPageModel(
 object WhichSubcontractorsToAdd {
 
   def checkboxItems(subcontractors: Seq[Subcontractor], preSelectedIds: Set[String] = Set.empty): Seq[CheckboxItem] =
-    subcontractors.sortBy(_.name).zipWithIndex.map { case (sub, index) =>
+    Utils.sortByName(subcontractors)(_.name).zipWithIndex.map { case (sub, index) =>
       CheckboxItemViewModel(
         content = Text(sub.name),
         fieldId = "value",

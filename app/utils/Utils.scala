@@ -40,7 +40,7 @@ object Utils {
 
   def sortByName[A](items: Seq[A])(name: A => String): Seq[A] = {
     val collator = Collator.getInstance(Locale.UK)
-    collator.setStrength(Collator.SECONDARY)
+    collator.setStrength(Collator.SECONDARY) // accent-aware, case-insensitive
     items.sortWith { (a, b) =>
       val (na, nb) = (name(a).trim, name(b).trim)
       if (na.isEmpty != nb.isEmpty) {
@@ -50,5 +50,4 @@ object Utils {
       }
     }
   }
-
 }

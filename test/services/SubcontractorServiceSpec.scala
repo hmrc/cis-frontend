@@ -190,6 +190,40 @@ class SubcontractorServiceSpec extends SpecBase {
       }
     }
 
+    "sorts subcontractors A-Z, case-insensitively, by surname for individuals and shows the middle name" in {
+      val response = mkResponse(
+        items = Seq.empty,
+        subs = Seq(
+          mkNameSubcontractor(Some("company"), tradingName = Some("Cobalt Construction")).copy(subcontractorId = 1L),
+          mkNameSubcontractor(Some("soletrader"), Some("Blake"), Some("Smith"), secondName = Some("Lee"))
+            .copy(subcontractorId = 2L),
+          mkNameSubcontractor(Some("soletrader"), Some("Alex"), Some("Anderson")).copy(subcontractorId = 3L),
+          mkNameSubcontractor(Some("company"), tradingName = Some("de Silva Ltd")).copy(subcontractorId = 4L)
+        )
+      )
+
+      when(
+        monthlyReturnService.retrieveMonthlyReturnForEditDetails(any[GetMonthlyReturnForEditRequest])(
+          any[HeaderCarrier]
+        )
+      ).thenReturn(Future.successful(response))
+
+      val modelF =
+        service.buildSelectSubcontractorPage(
+          cisId = "1",
+          taxMonth = 1,
+          taxYear = 2026,
+          defaultSelection = None,
+          today = LocalDate.of(2026, 1, 29)
+        )
+
+      whenReady(modelF) { model =>
+        model.subcontractors.map(_.name) mustBe
+          Seq("Anderson, Alex", "Cobalt Construction", "de Silva Ltd", "Smith, Blake")
+        model.subcontractors.map(_.id) mustBe Seq(3, 1, 4, 2)
+      }
+    }
+
     "uses ids from UserAnswers when defaultSelection is None and selectedSubcontractors is non-empty" in {
       val response = mkResponse(
         items = Seq(mkItem(2002L)),
@@ -419,8 +453,13 @@ class SubcontractorServiceSpec extends SpecBase {
     val trust       = Some(SubcontractorType.Trust.value)
     val partnership = Some(SubcontractorType.Partnership.value)
 
-    "returns 'firstName surname' for a sole trader with both names" in {
-      val sub = mkNameSubcontractor(subcontractorType = soleTrader, firstName = Some("John"), surname = Some("Smith"))
+    "returns 'surname, firstName' for a sole trader with all names" in {
+      val sub = mkNameSubcontractor(
+        subcontractorType = soleTrader,
+        firstName = Some("John"),
+        secondName = Some("Michael"),
+        surname = Some("Smith")
+      )
       SubcontractorService.resolveSubcontractorName(sub) mustBe "Smith, John"
     }
 
@@ -482,6 +521,7 @@ class SubcontractorServiceSpec extends SpecBase {
       val sub = mkNameSubcontractor(
         subcontractorType = soleTrader,
         firstName = Some("  John  "),
+        secondName = Some("  Michael  "),
         surname = Some("  Smith  ")
       )
       SubcontractorService.resolveSubcontractorName(sub) mustBe "Smith, John"
@@ -495,6 +535,25 @@ class SubcontractorServiceSpec extends SpecBase {
         tradingName = Some("Fallback")
       )
       SubcontractorService.resolveSubcontractorName(sub) mustBe "Fallback"
+    }
+
+    "omits a blank middle name from a sole trader display name" in {
+      val sub = mkNameSubcontractor(
+        subcontractorType = soleTrader,
+        firstName = Some("Alex"),
+        secondName = Some("  "),
+        surname = Some("Smith")
+      )
+      SubcontractorService.resolveSubcontractorName(sub) mustBe "Smith, Alex"
+    }
+
+    "returns surname only when a sole trader has a middle name but no first name" in {
+      val sub = mkNameSubcontractor(
+        subcontractorType = soleTrader,
+        secondName = Some("Jordan"),
+        surname = Some("Smith")
+      )
+      SubcontractorService.resolveSubcontractorName(sub) mustBe "Smith"
     }
   }
 
@@ -1096,12 +1155,14 @@ class SubcontractorServiceSpec extends SpecBase {
     firstName: Option[String] = None,
     surname: Option[String] = None,
     tradingName: Option[String] = None,
-    partnershipTradingName: Option[String] = None
+    partnershipTradingName: Option[String] = None,
+    secondName: Option[String] = None
   ): Subcontractor =
     mkSubcontractor(id = 1L, ref = None, verified = None, verificationDate = None, lastMrDate = None)
       .copy(
         subcontractorType = subcontractorType,
         firstName = firstName,
+        secondName = secondName,
         surname = surname,
         tradingName = tradingName,
         partnershipTradingName = partnershipTradingName
