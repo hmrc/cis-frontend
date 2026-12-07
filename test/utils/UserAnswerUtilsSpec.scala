@@ -17,6 +17,7 @@
 package utils
 
 import base.SpecBase
+import models.amend.AmendmentDetails
 import models.finalvalidation.MonthlyFinalValidationSource
 import models.ReturnType.{MonthlyAmendedNilReturn, MonthlyAmendedStandardReturn, MonthlyNilReturn, MonthlyStandardReturn}
 import models.monthlyreturns.{Declaration, SelectedSubcontractor, SubmissionConfirmationCache}
@@ -24,14 +25,14 @@ import models.submission.SubmissionDetails
 import models.validation.SubcontractorValidationField.EmailAddress
 import models.validation.{FieldValidationFailure, SubcontractorValidationFailure}
 import models.{ReturnType, UserAnswers}
-import pages.amend.WhichSubcontractorsToAddPage
+import pages.amend.{AmendmentDetailsPage, WhichSubcontractorsToAddPage}
 import pages.finalvalidations.*
 import pages.monthlyreturns.*
 import pages.submission.*
 import pages.validation.SubcontractorValidationFailuresPage
 import utils.UserAnswerUtils.*
 
-import java.time.{Instant, LocalDateTime}
+import java.time.*
 
 class UserAnswerUtilsSpec extends SpecBase {
 
@@ -623,6 +624,133 @@ class UserAnswerUtilsSpec extends SpecBase {
     ua.isJourneyComplete("second-id") mustBe false
   }
 
+  "UserAnswerUtils.isJourneyComplete with id for standard returns" - {
+
+    "returns true when all ID-scoped standard return pages are answered (email not requested)" in {
+      val id = "test-id"
+
+      val ua = UserAnswers("id")
+        .setOrException(ReturnTypePage(id), MonthlyStandardReturn)
+        .setOrException(DateConfirmPaymentsPage(id), java.time.LocalDate.of(2025, 1, 1))
+        .setOrException(SelectedSubcontractorForFlowPage(id, 1), completeSub(1))
+        .setOrException(AllSubcontractorDetailsAdded(id), true)
+        .setOrException(PaymentDetailsConfirmationPage(id), true)
+        .setOrException(EmploymentStatusDeclarationPage(id), true)
+        .setOrException(VerifiedStatusDeclarationPage(id), true)
+        .setOrException(SubmitInactivityRequestPage(id), true)
+        .setOrException(ConfirmationByEmailPage(id), false)
+
+      ua.isJourneyComplete(id) mustBe true
+      ua.setOrException(ReturnTypePage(id), MonthlyAmendedStandardReturn).isJourneyComplete(id) mustBe true
+    }
+
+    "returns true when all ID-scoped standard return pages are answered (email requested and provided)" in {
+      val id = "test-id"
+
+      val ua = UserAnswers("id")
+        .setOrException(ReturnTypePage(id), MonthlyStandardReturn)
+        .setOrException(DateConfirmPaymentsPage(id), java.time.LocalDate.of(2025, 1, 1))
+        .setOrException(SelectedSubcontractorForFlowPage(id, 1), completeSub(1))
+        .setOrException(AllSubcontractorDetailsAdded(id), true)
+        .setOrException(PaymentDetailsConfirmationPage(id), true)
+        .setOrException(EmploymentStatusDeclarationPage(id), true)
+        .setOrException(VerifiedStatusDeclarationPage(id), true)
+        .setOrException(SubmitInactivityRequestPage(id), true)
+        .setOrException(ConfirmationByEmailPage(id), true)
+        .setOrException(EnterYourEmailAddressPage(id), "test@test.com")
+
+      ua.isJourneyComplete(id) mustBe true
+    }
+
+    "returns false when a required ID-scoped standard return page is missing" in {
+      val id = "test-id"
+
+      val ua = UserAnswers("id")
+        .setOrException(ReturnTypePage(id), MonthlyStandardReturn)
+        .setOrException(DateConfirmPaymentsPage(id), java.time.LocalDate.of(2025, 1, 1))
+        .setOrException(SelectedSubcontractorForFlowPage(id, 1), completeSub(1))
+        .setOrException(AllSubcontractorDetailsAdded(id), true)
+        .setOrException(PaymentDetailsConfirmationPage(id), true)
+        // EmploymentStatusDeclarationPage missing
+        .setOrException(VerifiedStatusDeclarationPage(id), true)
+        .setOrException(SubmitInactivityRequestPage(id), true)
+        .setOrException(ConfirmationByEmailPage(id), false)
+
+      ua.isJourneyComplete(id) mustBe false
+    }
+
+    "returns false when not all ID-scoped subcontractors are complete" in {
+      val id = "test-id"
+
+      val ua = UserAnswers("id")
+        .setOrException(ReturnTypePage(id), MonthlyStandardReturn)
+        .setOrException(DateConfirmPaymentsPage(id), java.time.LocalDate.of(2025, 1, 1))
+        .setOrException(SelectedSubcontractorForFlowPage(id, 1), completeSub(1))
+        .setOrException(SelectedSubcontractorForFlowPage(id, 2), incompleteSub(2))
+        .setOrException(AllSubcontractorDetailsAdded(id), true)
+        .setOrException(PaymentDetailsConfirmationPage(id), true)
+        .setOrException(EmploymentStatusDeclarationPage(id), true)
+        .setOrException(VerifiedStatusDeclarationPage(id), true)
+        .setOrException(SubmitInactivityRequestPage(id), true)
+        .setOrException(ConfirmationByEmailPage(id), false)
+
+      ua.isJourneyComplete(id) mustBe false
+    }
+
+    "returns false when ID-scoped subcontractor details added is false" in {
+      val id = "test-id"
+
+      val ua = UserAnswers("id")
+        .setOrException(ReturnTypePage(id), MonthlyStandardReturn)
+        .setOrException(DateConfirmPaymentsPage(id), java.time.LocalDate.of(2025, 1, 1))
+        .setOrException(SelectedSubcontractorForFlowPage(id, 1), completeSub(1))
+        .setOrException(AllSubcontractorDetailsAdded(id), false)
+        .setOrException(PaymentDetailsConfirmationPage(id), true)
+        .setOrException(EmploymentStatusDeclarationPage(id), true)
+        .setOrException(VerifiedStatusDeclarationPage(id), true)
+        .setOrException(SubmitInactivityRequestPage(id), true)
+        .setOrException(ConfirmationByEmailPage(id), false)
+
+      ua.isJourneyComplete(id) mustBe false
+    }
+
+    "returns false when ID-scoped email is requested but not provided" in {
+      val id = "test-id"
+
+      val ua = UserAnswers("id")
+        .setOrException(ReturnTypePage(id), MonthlyStandardReturn)
+        .setOrException(DateConfirmPaymentsPage(id), java.time.LocalDate.of(2025, 1, 1))
+        .setOrException(SelectedSubcontractorForFlowPage(id, 1), completeSub(1))
+        .setOrException(AllSubcontractorDetailsAdded(id), true)
+        .setOrException(PaymentDetailsConfirmationPage(id), true)
+        .setOrException(EmploymentStatusDeclarationPage(id), true)
+        .setOrException(VerifiedStatusDeclarationPage(id), true)
+        .setOrException(SubmitInactivityRequestPage(id), true)
+        .setOrException(ConfirmationByEmailPage(id), true)
+
+      ua.isJourneyComplete(id) mustBe false
+    }
+
+    "only checks subcontractors belonging to the correct ID-scoped journey" in {
+      val id = "test-id"
+
+      val ua = UserAnswers("id")
+        .setOrException(ReturnTypePage(id), MonthlyStandardReturn)
+        .setOrException(DateConfirmPaymentsPage(id), java.time.LocalDate.of(2025, 1, 1))
+        .setOrException(SelectedSubcontractorForFlowPage(id, 1), completeSub(1))
+        .setOrException(SelectedSubcontractorForFlowPage("other-id", 2), incompleteSub(2))
+        .setOrException(SelectedSubcontractorPage(3), incompleteSub(3))
+        .setOrException(AllSubcontractorDetailsAdded(id), true)
+        .setOrException(PaymentDetailsConfirmationPage(id), true)
+        .setOrException(EmploymentStatusDeclarationPage(id), true)
+        .setOrException(VerifiedStatusDeclarationPage(id), true)
+        .setOrException(SubmitInactivityRequestPage(id), true)
+        .setOrException(ConfirmationByEmailPage(id), false)
+
+      ua.isJourneyComplete(id) mustBe true
+    }
+  }
+
   "UserAnswerUtils.clearMonthlyReturnJourney with id" - {
 
     "removes ID-scoped nil return and submission pages" in {
@@ -700,6 +828,265 @@ class UserAnswerUtilsSpec extends SpecBase {
       val result = UserAnswers("id").clearMonthlyReturnJourney("test-id")
 
       result.isSuccess mustBe true
+    }
+
+    "removes ID-scoped standard return and final validation pages" in {
+      val id = "test-id"
+
+      val ua = UserAnswers("id")
+        .setOrException(CisIdPage(id), "CIS-123")
+        .setOrException(ReturnTypePage(id), MonthlyStandardReturn)
+        .setOrException(DateConfirmPaymentsPage(id), java.time.LocalDate.of(2025, 1, 1))
+        .setOrException(SelectedSubcontractorForFlowPage(id, 1), completeSub(1))
+        .setOrException(SelectedSubcontractorForFlowPage(id, 2), incompleteSub(2))
+        .setOrException(VerifySubcontractorsPage(id), true)
+        .setOrException(AllSubcontractorDetailsAdded(id), true)
+        .setOrException(PaymentDetailsConfirmationPage(id), true)
+        .setOrException(EmploymentStatusDeclarationPage(id), true)
+        .setOrException(VerifiedStatusDeclarationPage(id), true)
+        .setOrException(SubcontractorValidationFailuresPage(id), validationFailures)
+        .setOrException(OriginalSubcontractorCountPage(id), 2)
+        .setOrException(FinalValidationDraftIdPage(id), "draft-123")
+        .setOrException(MonthlyFinalValidationContinuationPage(id), "NormalMode")
+        .setOrException(MonthlyFinalValidationSourcePage(id), MonthlyFinalValidationSource.SelectSubcontractors)
+
+      val cleared = ua.clearMonthlyReturnJourney(id).get
+
+      cleared.get(CisIdPage(id)) mustBe None
+      cleared.get(ReturnTypePage(id)) mustBe None
+      cleared.get(DateConfirmPaymentsPage(id)) mustBe None
+      cleared.get(SelectedSubcontractorPage.all(id)) mustBe None
+      cleared.get(SelectedSubcontractorForFlowPage(id, 1)) mustBe None
+      cleared.get(SelectedSubcontractorForFlowPage(id, 2)) mustBe None
+      cleared.get(VerifySubcontractorsPage(id)) mustBe None
+      cleared.get(AllSubcontractorDetailsAdded(id)) mustBe None
+      cleared.get(PaymentDetailsConfirmationPage(id)) mustBe None
+      cleared.get(EmploymentStatusDeclarationPage(id)) mustBe None
+      cleared.get(VerifiedStatusDeclarationPage(id)) mustBe None
+      cleared.get(SubcontractorValidationFailuresPage(id)) mustBe None
+      cleared.get(OriginalSubcontractorCountPage(id)) mustBe None
+      cleared.get(FinalValidationDraftIdPage(id)) mustBe None
+      cleared.get(MonthlyFinalValidationContinuationPage(id)) mustBe None
+      cleared.get(MonthlyFinalValidationSourcePage(id)) mustBe None
+    }
+
+    "retains legacy and other ID-scoped standard return answers" in {
+      val ua = UserAnswers("id")
+        .setOrException(ReturnTypePage, MonthlyStandardReturn)
+        .setOrException(SelectedSubcontractorPage(1), completeSub(1))
+        .setOrException(AllSubcontractorDetailsAdded, true)
+        .setOrException(ReturnTypePage("first-id"), MonthlyStandardReturn)
+        .setOrException(SelectedSubcontractorForFlowPage("first-id", 1), completeSub(1))
+        .setOrException(AllSubcontractorDetailsAdded("first-id"), true)
+        .setOrException(ReturnTypePage("second-id"), MonthlyStandardReturn)
+        .setOrException(SelectedSubcontractorForFlowPage("second-id", 1), completeSub(1))
+        .setOrException(AllSubcontractorDetailsAdded("second-id"), true)
+
+      val cleared = ua.clearMonthlyReturnJourney("first-id").get
+
+      cleared.get(ReturnTypePage("first-id")) mustBe None
+      cleared.get(SelectedSubcontractorForFlowPage("first-id", 1)) mustBe None
+      cleared.get(AllSubcontractorDetailsAdded("first-id")) mustBe None
+
+      cleared.get(ReturnTypePage("second-id")) mustBe Some(MonthlyStandardReturn)
+      cleared.get(SelectedSubcontractorForFlowPage("second-id", 1)) mustBe Some(completeSub(1))
+      cleared.get(AllSubcontractorDetailsAdded("second-id")) mustBe Some(true)
+
+      cleared.get(ReturnTypePage) mustBe Some(MonthlyStandardReturn)
+      cleared.get(SelectedSubcontractorPage(1)) mustBe Some(completeSub(1))
+      cleared.get(AllSubcontractorDetailsAdded) mustBe Some(true)
+    }
+
+    "removes ID-scoped amendment pages while preserving legacy and other journey answers" in {
+      val id      = "first-id"
+      val otherId = "second-id"
+
+      val amendmentDetails = AmendmentDetails(
+        instanceId = "CIS-123",
+        taxYear = 2025,
+        taxMonth = 1,
+        contractorName = "Test Contractor",
+        originalReturnType = MonthlyStandardReturn,
+        acceptedTime = None
+      )
+
+      val ua = UserAnswers("id")
+        .setOrException(AmendmentDetailsPage(id), amendmentDetails)
+        .setOrException(WhichSubcontractorsToAddPage(id), Set("1"))
+        .setOrException(OriginalSubcontractorCountPage(id), 1)
+        .setOrException(AmendmentDetailsPage(otherId), amendmentDetails)
+        .setOrException(WhichSubcontractorsToAddPage(otherId), Set("2"))
+        .setOrException(OriginalSubcontractorCountPage(otherId), 2)
+        .setOrException(AmendmentDetailsPage, amendmentDetails)
+        .setOrException(WhichSubcontractorsToAddPage, Set("3"))
+        .setOrException(OriginalSubcontractorCountPage, 3)
+
+      val cleared = ua.clearMonthlyReturnJourney(id).get
+
+      cleared.get(AmendmentDetailsPage(id)) mustBe None
+      cleared.get(WhichSubcontractorsToAddPage(id)) mustBe None
+      cleared.get(OriginalSubcontractorCountPage(id)) mustBe None
+
+      cleared.get(AmendmentDetailsPage(otherId)) mustBe Some(amendmentDetails)
+      cleared.get(WhichSubcontractorsToAddPage(otherId)) mustBe Some(Set("2"))
+      cleared.get(OriginalSubcontractorCountPage(otherId)) mustBe Some(2)
+
+      cleared.get(AmendmentDetailsPage) mustBe Some(amendmentDetails)
+      cleared.get(WhichSubcontractorsToAddPage) mustBe Some(Set("3"))
+      cleared.get(OriginalSubcontractorCountPage) mustBe Some(3)
+    }
+  }
+
+  "UserAnswerUtils.clearAmendedMonthlyStandardReturnJourney with id" - {
+
+    "must remove scoped amended standard return pages while retaining the amendment context" in {
+      val id      = "first-id"
+      val taxDate = LocalDate.of(2025, 1, 1)
+
+      val amendmentDetails = AmendmentDetails(
+        instanceId = "CIS-123",
+        taxYear = 2025,
+        taxMonth = 1,
+        contractorName = "Test Contractor Ltd",
+        originalReturnType = MonthlyAmendedStandardReturn,
+        acceptedTime = None
+      )
+
+      val confirmationCache = SubmissionConfirmationCache(
+        periodEnd = "January 2025",
+        contractorName = Some("Test Contractor Ltd"),
+        email = "test@test.com",
+        submittedTime = "12:00pm",
+        submittedDate = "1 January 2025",
+        submittedDateTimeIso = Some("2025-01-01T12:00:00Z")
+      )
+
+      val ua = UserAnswers("id")
+        .setOrException(CisIdPage(id), "CIS-123")
+        .setOrException(ContractorNamePage(id), "Test Contractor Ltd")
+        .setOrException(DateConfirmPaymentsPage(id), taxDate)
+        .setOrException(ReturnTypePage(id), MonthlyAmendedNilReturn)
+        .setOrException(AmendmentDetailsPage(id), amendmentDetails)
+        .setOrException(OriginalSubcontractorCountPage(id), 2)
+        .setOrException(ResubmissionIdPage(id), 1L)
+        .setOrException(EmploymentStatusDeclarationPage(id), true)
+        .setOrException(SelectedSubcontractorForFlowPage(id, 1), completeSub(1))
+        .setOrException(SelectedSubcontractorForFlowPage(id, 2), completeSub(2))
+        .setOrException(VerifySubcontractorsPage(id), true)
+        .setOrException(AllSubcontractorDetailsAdded(id), true)
+        .setOrException(PaymentDetailsConfirmationPage(id), true)
+        .setOrException(VerifiedStatusDeclarationPage(id), true)
+        .setOrException(SubmitInactivityRequestPage(id), true)
+        .setOrException(WhichSubcontractorsToAddPage(id), Set("1", "2"))
+        .setOrException(SubcontractorValidationFailuresPage(id), validationFailures)
+        .setOrException(SubmissionConfirmationCachePage(id), confirmationCache)
+        .setOrException(FinalValidationDraftIdPage(id), "draft-456")
+        .setOrException(MonthlyFinalValidationContinuationPage(id), "CheckMode")
+        .setOrException(
+          MonthlyFinalValidationSourcePage(id),
+          MonthlyFinalValidationSource.WhichSubcontractorsToAdd("CheckMode")
+        )
+        .setOrException(IsResumedMonthlyReturnPage(id), true)
+
+      val result = ua.clearAmendedMonthlyStandardReturnJourney(id)
+
+      result.isSuccess mustBe true
+
+      val cleared = result.get
+
+      cleared.get(EmploymentStatusDeclarationPage(id)) mustBe None
+      cleared.get(SelectedSubcontractorPage.all(id)) mustBe None
+      cleared.get(SelectedSubcontractorForFlowPage(id, 1)) mustBe None
+      cleared.get(SelectedSubcontractorForFlowPage(id, 2)) mustBe None
+      cleared.get(VerifySubcontractorsPage(id)) mustBe None
+      cleared.get(AllSubcontractorDetailsAdded(id)) mustBe None
+      cleared.get(PaymentDetailsConfirmationPage(id)) mustBe None
+      cleared.get(VerifiedStatusDeclarationPage(id)) mustBe None
+      cleared.get(SubmitInactivityRequestPage(id)) mustBe None
+      cleared.get(WhichSubcontractorsToAddPage(id)) mustBe None
+      cleared.get(SubcontractorValidationFailuresPage(id)) mustBe None
+      cleared.get(SubmissionConfirmationCachePage(id)) mustBe None
+      cleared.get(FinalValidationDraftIdPage(id)) mustBe None
+      cleared.get(MonthlyFinalValidationContinuationPage(id)) mustBe None
+      cleared.get(MonthlyFinalValidationSourcePage(id)) mustBe None
+      cleared.get(IsResumedMonthlyReturnPage(id)) mustBe None
+
+      cleared.get(CisIdPage(id)) mustBe Some("CIS-123")
+      cleared.get(ContractorNamePage(id)) mustBe Some("Test Contractor Ltd")
+      cleared.get(DateConfirmPaymentsPage(id)) mustBe Some(taxDate)
+      cleared.get(ReturnTypePage(id)) mustBe Some(MonthlyAmendedNilReturn)
+      cleared.get(AmendmentDetailsPage(id)) mustBe Some(amendmentDetails)
+      cleared.get(OriginalSubcontractorCountPage(id)) mustBe Some(2)
+      cleared.get(ResubmissionIdPage(id)) mustBe Some(1L)
+    }
+
+    "must retain legacy and other ID-scoped amended standard return answers" in {
+      val id      = "first-id"
+      val otherId = "second-id"
+
+      val ua = UserAnswers("id")
+        .setOrException(ReturnTypePage, MonthlyAmendedStandardReturn)
+        .setOrException(SelectedSubcontractorPage(1), completeSub(1))
+        .setOrException(EmploymentStatusDeclarationPage, true)
+        .setOrException(AllSubcontractorDetailsAdded, true)
+        .setOrException(PaymentDetailsConfirmationPage, true)
+        .setOrException(WhichSubcontractorsToAddPage, Set("1"))
+        .setOrException(FinalValidationDraftIdPage, "legacy-draft")
+        .setOrException(MonthlyFinalValidationContinuationPage, "NormalMode")
+        .setOrException(ReturnTypePage(id), MonthlyAmendedStandardReturn)
+        .setOrException(SelectedSubcontractorForFlowPage(id, 1), completeSub(2))
+        .setOrException(EmploymentStatusDeclarationPage(id), true)
+        .setOrException(AllSubcontractorDetailsAdded(id), true)
+        .setOrException(PaymentDetailsConfirmationPage(id), true)
+        .setOrException(WhichSubcontractorsToAddPage(id), Set("2"))
+        .setOrException(FinalValidationDraftIdPage(id), "first-draft")
+        .setOrException(MonthlyFinalValidationContinuationPage(id), "NormalMode")
+        .setOrException(ReturnTypePage(otherId), MonthlyAmendedStandardReturn)
+        .setOrException(SelectedSubcontractorForFlowPage(otherId, 1), completeSub(3))
+        .setOrException(EmploymentStatusDeclarationPage(otherId), true)
+        .setOrException(AllSubcontractorDetailsAdded(otherId), true)
+        .setOrException(PaymentDetailsConfirmationPage(otherId), true)
+        .setOrException(WhichSubcontractorsToAddPage(otherId), Set("3"))
+        .setOrException(FinalValidationDraftIdPage(otherId), "second-draft")
+        .setOrException(MonthlyFinalValidationContinuationPage(otherId), "CheckMode")
+
+      val cleared = ua.clearAmendedMonthlyStandardReturnJourney(id).get
+
+      cleared.get(SelectedSubcontractorPage.all(id)) mustBe None
+      cleared.get(EmploymentStatusDeclarationPage(id)) mustBe None
+      cleared.get(AllSubcontractorDetailsAdded(id)) mustBe None
+      cleared.get(PaymentDetailsConfirmationPage(id)) mustBe None
+      cleared.get(WhichSubcontractorsToAddPage(id)) mustBe None
+      cleared.get(FinalValidationDraftIdPage(id)) mustBe None
+      cleared.get(MonthlyFinalValidationContinuationPage(id)) mustBe None
+      cleared.get(ReturnTypePage(id)) mustBe Some(MonthlyAmendedStandardReturn)
+
+      cleared.get(ReturnTypePage(otherId)) mustBe Some(MonthlyAmendedStandardReturn)
+      cleared.get(SelectedSubcontractorForFlowPage(otherId, 1)) mustBe Some(completeSub(3))
+      cleared.get(EmploymentStatusDeclarationPage(otherId)) mustBe Some(true)
+      cleared.get(AllSubcontractorDetailsAdded(otherId)) mustBe Some(true)
+      cleared.get(PaymentDetailsConfirmationPage(otherId)) mustBe Some(true)
+      cleared.get(WhichSubcontractorsToAddPage(otherId)) mustBe Some(Set("3"))
+      cleared.get(FinalValidationDraftIdPage(otherId)) mustBe Some("second-draft")
+      cleared.get(MonthlyFinalValidationContinuationPage(otherId)) mustBe Some("CheckMode")
+
+      cleared.get(ReturnTypePage) mustBe Some(MonthlyAmendedStandardReturn)
+      cleared.get(SelectedSubcontractorPage(1)) mustBe Some(completeSub(1))
+      cleared.get(EmploymentStatusDeclarationPage) mustBe Some(true)
+      cleared.get(AllSubcontractorDetailsAdded) mustBe Some(true)
+      cleared.get(PaymentDetailsConfirmationPage) mustBe Some(true)
+      cleared.get(WhichSubcontractorsToAddPage) mustBe Some(Set("1"))
+      cleared.get(FinalValidationDraftIdPage) mustBe Some("legacy-draft")
+      cleared.get(MonthlyFinalValidationContinuationPage) mustBe Some("NormalMode")
+    }
+
+    "must succeed when clearing an empty ID-scoped journey" in {
+      val ua = UserAnswers("id")
+
+      val result = ua.clearAmendedMonthlyStandardReturnJourney("test-id")
+
+      result.isSuccess mustBe true
+      result.get.data mustBe ua.data
     }
   }
 
