@@ -61,7 +61,7 @@ class SubcontractorDetailsAddedBuilderSpec extends SpecBase {
 
   "SubcontractorDetailsAddedBuilder.build" - {
 
-    "must return Some(viewModel) with hasIncomplete=true, display all rows" in {
+    "must return Some(viewModel) sorted 'A-Z' with hasIncomplete=true, display all rows" in {
       val ua = uaWithSubcontractors(
         1 -> completeSub(1001L, "TyneWear Ltd", payments = 1000, materials = 200, tax = 200),
         2 -> incompleteSub(1002L, "Northern Trades Ltd"),
@@ -74,15 +74,15 @@ class SubcontractorDetailsAddedBuilderSpec extends SpecBase {
       vm.showYesNo mustBe false
       vm.rows mustBe Seq(
         SubcontractorDetailsAddedRow(
-          index = 1,
-          subcontractorId = 1001L,
-          name = "TyneWear Ltd",
-          detailsAdded = true,
-          changeLabel = "monthlyreturns.subcontractorDetailsAdded.amend",
-          changeCall = controllers.monthlyreturns.routes.ChangeAnswersTotalPaymentsController
-            .onPageLoad(1),
+          index = 3,
+          subcontractorId = 1003L,
+          name = "BuildRight Construction",
+          detailsAdded = false,
+          changeLabel = "monthlyreturns.subcontractorDetailsAdded.add",
+          changeCall = controllers.monthlyreturns.routes.PaymentDetailsController
+            .onPageLoad(NormalMode, 3, None),
           removeCall = controllers.monthlyreturns.routes.ConfirmSubcontractorRemovalController
-            .onPageLoad(CheckMode, 1)
+            .onPageLoad(CheckMode, 3)
         ),
         SubcontractorDetailsAddedRow(
           index = 2,
@@ -96,15 +96,15 @@ class SubcontractorDetailsAddedBuilderSpec extends SpecBase {
             .onPageLoad(CheckMode, 2)
         ),
         SubcontractorDetailsAddedRow(
-          index = 3,
-          subcontractorId = 1003L,
-          name = "BuildRight Construction",
-          detailsAdded = false,
-          changeLabel = "monthlyreturns.subcontractorDetailsAdded.add",
-          changeCall = controllers.monthlyreturns.routes.PaymentDetailsController
-            .onPageLoad(NormalMode, 3, None),
+          index = 1,
+          subcontractorId = 1001L,
+          name = "TyneWear Ltd",
+          detailsAdded = true,
+          changeLabel = "monthlyreturns.subcontractorDetailsAdded.amend",
+          changeCall = controllers.monthlyreturns.routes.ChangeAnswersTotalPaymentsController
+            .onPageLoad(1),
           removeCall = controllers.monthlyreturns.routes.ConfirmSubcontractorRemovalController
-            .onPageLoad(CheckMode, 3)
+            .onPageLoad(CheckMode, 1)
         )
       )
     }
@@ -189,5 +189,54 @@ class SubcontractorDetailsAddedBuilderSpec extends SpecBase {
         )
       )
     }
+
+    "must sort rows A-Z by name regardless of the order they were added" in {
+      val ua = uaWithSubcontractors(
+        1 -> completeSub(1L, "Smith, John"),
+        2 -> completeSub(2L, "Adams, Zoe"),
+        3 -> completeSub(3L, "Jones, Amy")
+      )
+
+      SubcontractorDetailsAddedBuilder.build(ua).value.rows.map(_.name) mustBe Seq(
+        "Adams, Zoe",
+        "Jones, Amy",
+        "Smith, John"
+      )
+    }
+
+    "must keep each row's original index and id after sorting" in {
+      val ua = uaWithSubcontractors(
+        1 -> completeSub(11L, "Smith, John"),
+        2 -> completeSub(22L, "Adams, Zoe")
+      )
+
+      val rows = SubcontractorDetailsAddedBuilder.build(ua).value.rows
+
+      rows.map(r => (r.name, r.index, r.subcontractorId)) mustBe Seq(("Adams, Zoe", 2, 22L), ("Smith, John", 1, 11L))
+    }
+
+    "must sort case-insensitivity" in {
+      val ua = uaWithSubcontractors(
+        1 -> completeSub(1L, "zebra Ltd"),
+        2 -> completeSub(1L, "Alpha Ltd"),
+        3 -> completeSub(1L, "bravo Ltd")
+      )
+
+      SubcontractorDetailsAddedBuilder.build(ua).value.rows.map(_.name) mustBe Seq(
+        "Alpha Ltd",
+        "bravo Ltd",
+        "zebra Ltd"
+      )
+    }
+
+    "must order subcontractors with the same name by index" in {
+      val ua = uaWithSubcontractors(
+        2 -> completeSub(2L, "Smith, John"),
+        1 -> completeSub(2L, "Smith, John")
+      )
+
+      SubcontractorDetailsAddedBuilder.build(ua).value.rows.map(_.index) mustBe Seq(1, 2)
+    }
+
   }
 }

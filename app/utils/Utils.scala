@@ -19,8 +19,8 @@ package utils
 import uk.gov.hmrc.govukfrontend.views.viewmodels.radios.RadioItem
 
 import java.text.Collator
-import java.util.Locale
 import scala.util.Try
+import java.util.Locale
 
 object Utils {
   val emptyString  = ""

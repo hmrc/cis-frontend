@@ -32,7 +32,7 @@ import play.api.Logging
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Result}
 import repositories.SessionRepository
-import services.{AmendMonthlyReturnService, MonthlyReturnService}
+import services.{AmendMonthlyReturnService, MonthlyReturnService, SubcontractorService}
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.play.http.HeaderCarrierConverter
@@ -111,7 +111,8 @@ class WhatDoYouWantToAmendStandardController @Inject() (
                                           .collect { case (item, Some(sub)) =>
                                             SelectedSubcontractor(
                                               id = sub.subcontractorId,
-                                              name = sub.displayName
+                                              name = SubcontractorService
+                                                .resolveDisplayName(sub)
                                                 .orElse(item.subcontractorName)
                                                 .getOrElse("No name provided"),
                                               totalPaymentsMade = item.totalPayments.flatMap(toBigDecimal),
