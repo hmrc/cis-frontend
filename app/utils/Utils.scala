@@ -18,7 +18,9 @@ package utils
 
 import uk.gov.hmrc.govukfrontend.views.viewmodels.radios.RadioItem
 
+import java.text.Collator
 import scala.util.Try
+import java.util.Locale
 
 object Utils {
   val emptyString  = ""
@@ -35,4 +37,18 @@ object Utils {
       .filter(_.nonEmpty)
       .map(_.replace(",", ""))
       .flatMap(value => Try(BigDecimal(value)).toOption)
+
+  def sortByName[A](items: Seq[A])(name: A => String): Seq[A] = {
+    val collator = Collator.getInstance(Locale.UK)
+    collator.setStrength(Collator.SECONDARY)
+    items.sortWith { (a, b) =>
+      val (na, nb) = (name(a).trim, name(b).trim)
+      if (na.isEmpty != nb.isEmpty) {
+        nb.isEmpty
+      } else {
+        collator.compare(na, nb) < 0
+      }
+    }
+  }
+
 }
