@@ -121,7 +121,7 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
 
             val viewModel = SelectSubcontractorsViewModel(
               id = subcontractor.subcontractorId.toInt,
-              name = subcontractor.displayName.getOrElse("No name provided"),
+              name = resolveSubcontractorName(subcontractor),
               verificationRequired = required,
               verificationNumber = verificationNumber,
               taxTreatment = taxTreatment
@@ -130,7 +130,8 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
             (viewModel, includedLastMonth)
           }
 
-        val (subcontractorViewModels, includedLastMonthFlags) = rows.unzip
+        val (subcontractorViewModels, includedLastMonthFlags) =
+          rows.sortBy { case (vm, _) => vm.name.toLowerCase }.unzip
 
         val selectedSubcontractors = userAnswers.flatMap(_.get(SelectedSubcontractorPage.all)).getOrElse(Map())
 

@@ -38,7 +38,7 @@ case class WhichSubcontractorsToAddPageModel(
 object WhichSubcontractorsToAdd {
 
   def checkboxItems(subcontractors: Seq[Subcontractor], preSelectedIds: Set[String] = Set.empty): Seq[CheckboxItem] =
-    subcontractors.sortBy(_.name).zipWithIndex.map { case (sub, index) =>
+    subcontractors.sortBy(_.name.toLowerCase).zipWithIndex.map { case (sub, index) =>
       CheckboxItemViewModel(
         content = Text(sub.name),
         fieldId = "value",
