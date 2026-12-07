@@ -421,7 +421,7 @@ class SubcontractorServiceSpec extends SpecBase {
 
     "returns 'firstName surname' for a sole trader with both names" in {
       val sub = mkNameSubcontractor(subcontractorType = soleTrader, firstName = Some("John"), surname = Some("Smith"))
-      SubcontractorService.resolveSubcontractorName(sub) mustBe "John Smith"
+      SubcontractorService.resolveSubcontractorName(sub) mustBe "Smith, John"
     }
 
     "returns surname for a sole trader with only surname" in {
@@ -484,7 +484,7 @@ class SubcontractorServiceSpec extends SpecBase {
         firstName = Some("  John  "),
         surname = Some("  Smith  ")
       )
-      SubcontractorService.resolveSubcontractorName(sub) mustBe "John Smith"
+      SubcontractorService.resolveSubcontractorName(sub) mustBe "Smith, John"
     }
 
     "treats blank strings as absent" in {

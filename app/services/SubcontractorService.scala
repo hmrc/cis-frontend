@@ -466,11 +466,7 @@ object SubcontractorService {
   def resolveSubcontractorName(sub: Subcontractor): String =
     sub.subcontractorType.flatMap(t => Try(SubcontractorType.fromString(t)).toOption) match {
       case Some(SubcontractorType.SoleTrader)  =>
-        (nonBlank(sub.firstName), nonBlank(sub.surname)) match {
-          case (Some(first), Some(last)) => s"$first $last"
-          case (_, Some(last))           => last
-          case _                         => nonBlank(sub.tradingName).getOrElse(NoNameProvided)
-        }
+        resolveIndividualName(sub).orElse(nonBlank(sub.tradingName)).getOrElse(NoNameProvided)
       case Some(SubcontractorType.Company)     =>
         nonBlank(sub.tradingName).getOrElse(NoNameProvided)
       case Some(SubcontractorType.Trust)       =>

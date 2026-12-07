@@ -103,9 +103,9 @@ object SubcontractorDetailsAddedBuilder {
             }
           }
 
-      val sortedRows     = Utils.sortByName(rows)
-      val hasIncomplete  = sortedRows(_.name).exists(!_.detailsAdded)
-      val addedCount     = sortedRows(_.name).size
+      val sortedRows     = Utils.sortByName(rows)(_.name)
+      val hasIncomplete  = sortedRows.exists(!_.detailsAdded)
+      val addedCount     = sortedRows.size
       val notAllSelected = originalSubcontractorCount.forall(_ != addedCount)
 
       val (key, args) = headingKeyAndArgs(addedCount)
@@ -113,7 +113,7 @@ object SubcontractorDetailsAddedBuilder {
         SubcontractorDetailsAddedViewModel(
           headingKey = key,
           headingArgs = args,
-          rows = sortedRows(_.name),
+          rows = sortedRows,
           hasIncomplete = hasIncomplete,
           isAmendment = isAmendment,
           showYesNo = notAllSelected
