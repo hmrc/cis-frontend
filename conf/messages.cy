@@ -72,7 +72,7 @@ unauthorised.guidance.agent.p2.suffix    =  os ydych yn asiant
 
 unauthorised.org.title                   =  Mae’n ddrwg gennym, ond does dim modd i chi ddefnyddio’r gwasanaeth hwn
 unauthorised.org.heading                 =  Mae’n ddrwg gennym, ond does dim modd i chi ddefnyddio’r gwasanaeth hwn
-unauthorised.org.guidance.p2.prefix      =  Mae’n rhaid i chi gofrestru’r cyfrif hwn gyda
+unauthorised.org.guidance.p2.prefix      =  Mae’n rhaid i chi gofrestru’r cyfrif hwn gyda’r
 unauthorised.org.guidance.p2.link        =  Cynllun y Diwydiant Adeiladu
 unauthorised.org.guidance.p2.suffix      =  cyn y gallwch ddefnyddio’r gwasanaeth hwn.
 
@@ -150,7 +150,7 @@ monthlyreturns.submissionAwaiting.links.submit = Yn ôl i ‘Rheoli’ch Datgani
 monthlyreturns.submissionSuccess.title = Wedi llwyddo i gyflwyno {0}
 monthlyreturns.submissionSuccess.heading = Wedi llwyddo i gyflwyno {0}
 monthlyreturns.submissionSuccessful.panel.ref = Eich cyfeirnod
-monthlyreturns.submissionSuccessful.submitted.line = Cyflwynwyd ar {0} am {1}
+monthlyreturns.submissionSuccessful.submitted.line = Cyflwynwyd am {0} ar {1}
 monthlyreturns.submissionSuccessful.submissionDetails.heading = Manylion y cyflwyniad
 monthlyreturns.submissionSuccessful.contractorName = Enw’r contractwr
 monthlyreturns.submissionSuccessful.payeReference = Cyfeirnod TWE
@@ -159,7 +159,7 @@ monthlyreturns.submissionSuccessful.returnPeriodEnded = Cyfnod dod i ben y datga
 monthlyreturns.submissionSuccessful.confirmationOfSuccessfulSubmission = Mae cadarnhad bod eich cyflwyniad wedi bod yn llwyddiannus wedi’i anfon i {0}
 monthlyreturns.submissionSuccessful.submissionHistory.p = Gallwch gael mynediad at fformat ‘darllen yn unig’ o’r datganiad hwn yn yr adran
 monthlyreturns.submissionSuccessful.submissionHistory.link = ‘hanes cyflwyniadau’
-monthlyreturns.submissionSuccessful.inset = Cadw’r dudalen hon neu argraffu copi ar gyfer eich cofnodion. Os byddwch yn cysylltu â CThEF, bydd angen eich cyfeirnod cyflwyno arnoch.
+monthlyreturns.submissionSuccessful.inset = Cadwch dudalen hon neu argraffu copi ar gyfer eich cofnodion. Os byddwch yn cysylltu â CThEF, bydd angen cyfeirnod y dderbynneb arnoch.
 monthlyreturns.submissionSuccessful.print = Argraffu’r dudalen hon
 monthlyreturns.submissionSuccessful.backToManageYourCISReturn.link = Yn ôl i ‘Rheoli eich datganiad CIS’
 monthlyreturns.submissionSuccessful.questionsAboutReturnSubmission.p = Os oes gennych unrhyw gwestiynau am eich datganiad, cysylltwch â
@@ -204,14 +204,14 @@ systemError.p3                           =  os oes angen i chi siarad â rhywun 
 
 monthlyreturns.submittedNoReceipt.title = Wedi llwyddo i gyflwyno {0}
 monthlyreturns.submittedNoReceipt.heading = Wedi llwyddo i gyflwyno {0}
-monthlyreturns.submittedNoReceipt.p1 = Cyflwynwyd ar {0} am {1}
+monthlyreturns.submittedNoReceipt.p1 = Cyflwynwyd am {0} ar {1}
 monthlyreturns.submittedNoReceipt.details.h2 = Manylion y cyflwyniad
 monthlyreturns.submittedNoReceipt.details.contractorName = Enw’r contractwr
 monthlyreturns.submittedNoReceipt.details.payeReference = Cyfeirnod TWE
 monthlyreturns.submittedNoReceipt.details.submissionType = Math o gyflwyniad
 monthlyreturns.submittedNoReceipt.details.returnPeriodEnded = Cyfnod dod i ben y datganiad
 monthlyreturns.submittedNoReceipt.confirmationOfSuccessfulSubmission = Mae cadarnhad bod eich cyflwyniad wedi bod yn llwyddiannus wedi’i anfon i {0}
-monthlyreturns.submittedNoReceipt.submissionHistory.p = Gallwch gael mynediad at fformat ‘darllen yn unig’ o’r datganiad hwn yn yr adran
+monthlyreturns.submittedNoReceipt.submissionHistory.p = Gallwch gael mynediad at y datganiad hwn ar ffurf ‘darllen yn unig’ yn yr adran
 monthlyreturns.submittedNoReceipt.submissionHistory.link = ‘hanes cyflwyniadau’
 monthlyreturns.submittedNoReceipt.backToManageYourCISReturn.link = Yn ôl i ‘Rheoli eich datganiad CIS’
 monthlyreturns.submittedNoReceipt.questionsAboutReturnSubmission.p = Os oes gennych unrhyw gwestiynau am eich datganiad, cysylltwch â
@@ -225,8 +225,8 @@ monthlyreturns.submittedNoReceipt.whatHappensNext.p = Ni wnaethoch nodi e-bost w
 
 fileYourMonthlyCisReturn.title = Cyflwyno’ch Datganiad CIS misol
 fileYourMonthlyCisReturn.heading = Cyflwyno’ch Datganiad CIS misol
-fileYourMonthlyCisReturn.p1 = Defnyddiwch y gwasanaeth hwn i gyflwyno’ch datganiad misol ar gyfer y Cynllun y Diwydiant Adeiladu (CIS).
-fileYourMonthlyCisReturn.p2 = Bydd angen i chi nodi’r mis treth a’r flwyddyn dreth ar y datganiad.
+fileYourMonthlyCisReturn.p1 = Defnyddiwch y gwasanaeth hwn i gyflwyno’ch datganiad misol ar gyfer Cynllun y Diwydiant Adeiladu (CIS).
+fileYourMonthlyCisReturn.p2 = Bydd angen i chi nodi’r mis a blwyddyn cyfnod y datganiad.
 
 fileYourNilReturn.title = Cyflwyno datganiad ‘dim’ a cheisiadau anactifedd
 fileYourNilReturn.heading = Cyflwyno datganiad ‘dim’ a cheisiadau anactifedd
@@ -249,7 +249,7 @@ monthlyreturns.dateConfirmPayments.checkYourAnswersLabel = Cyfnod dod i ben y da
 
 monthlyreturns.selectSubcontractors.title = Pa is-gontractwyr ydych chi am eu cynnwys?
 monthlyreturns.selectSubcontractors.heading = Pa is-gontractwyr ydych chi am eu cynnwys?
-monthlyreturns.selectSubcontractors.p1 = Rhowch wybod i ni am yr is-gontractwyr rydych yn eu cynnwys yn y datganid misol hwn.
+monthlyreturns.selectSubcontractors.p1 = Rhowch wybod i ni am yr is-gontractwyr rydych yn eu cynnwys yn y datganiad misol hwn.
 
 monthlyreturns.selectSubcontractors.p2 = Gallwch hefyd ychwanegu is-gontractwyr at eich rhestr, tynnu is-gontractwyr o’ch rhestr, a
 monthlyreturns.selectSubcontractors.p2.link = diweddaru’ch rhestr
@@ -273,11 +273,11 @@ monthlyreturns.totalTaxDeducted.title = Beth oedd cyfanswm y dreth y gwnaethoch 
 monthlyreturns.totalTaxDeducted.heading = Beth oedd cyfanswm y dreth y gwnaethoch ei didynnu o {0}?
 monthlyreturns.totalTaxDeducted.hintText = Nodwch gyfanswm y dreth y gwnaethoch ei didynnu o’r is-gontractwr mewn punnoedd a cheiniogau, fel £300.00 neu £450.33
 monthlyreturns.totalTaxDeducted.checkYourAnswersLabel = Cyfanswm y dreth a ddidynnwyd o {0}
-monthlyreturns.totalTaxDeducted.error.maxValue = Mae’n rhaid i gyfanswm y dreth a ddidynnwyd fod yn llai na £99,999,999
-monthlyreturns.totalTaxDeducted.error.maxLength = Mae’n rhaid i gyfanswm y dreth a ddidynnwyd fod yn llai na £99,999,999
+monthlyreturns.totalTaxDeducted.error.maxValue = Mae’n rhaid i gyfanswm y dreth a ddidynnwyd beidio â bod yn fwy na £99,999,999.99
+monthlyreturns.totalTaxDeducted.error.maxLength = Mae’n rhaid i gyfanswm y dreth a ddidynnwyd beidio â bod yn fwy na £99,999,999.99
 monthlyreturns.totalTaxDeducted.change.hidden = Cyfanswm y dreth a ddidynnwyd o {0}
 monthlyreturns.totalTaxDeducted.error.invalid = Nodwch gyfanswm y dreth a ddidynnwyd yn y fformat cywir, gan ddefnyddio punnoedd a cheiniogau
-monthlyreturns.totalTaxDeducted.error.required = Nodwch gyfanswm y dreth a ddidynnwyd yn y fformat cywir, gan ddefnyddio punnoedd a cheiniogau
+monthlyreturns.totalTaxDeducted.error.required = Nodwch gyfanswm y dreth a ddidynnwyd
 
 verifySubcontractors.title = Mae gennych is-gontractwyr sydd heb eu dilysu
 verifySubcontractors.heading = Mae gennych is-gontractwyr sydd heb eu dilysu
@@ -297,19 +297,19 @@ paymentDetails.hint = Nodwch y swm gros, heb gynnwys TAW nac unrhyw ddidyniadau.
 paymentDetails.checkYourAnswersLabel = Manylion Talu
 paymentDetails.error.required = Nodwch gyfanswm y taliadau a wnaed
 paymentDetails.error.invalid = Mae’n rhaid i gyfanswm y taliadau a wneir ddefnyddio punnoedd cyfan yn unig
-paymentDetails.error.maxLength = Mae’n rhaid i gyfanswm y taliadau fod yn llai na £99,999,999
-paymentDetails.error.maxValue = Mae’n rhaid i gyfanswm y taliadau fod yn llai na £99,999,999
+paymentDetails.error.maxLength = Mae’n rhaid i gyfanswm y taliadau beidio â bod yn fwy na £99,999,999
+paymentDetails.error.maxValue = Mae’n rhaid i gyfanswm y taliadau beidio â bod yn fwy na £99,999,999
 paymentDetails.change.hidden = Manylion Talu
 
 monthlyreturns.costOfMaterials.title = Faint wnaeth yr is-gontractwr hwn ei wario ar gostau deunydd?
 monthlyreturns.costOfMaterials.heading = Faint y gwnaeth {0} ei dalu am gost y deunyddiau?
 monthlyreturns.costOfMaterials.hint = Nodwch gyfanswm costau'r deunyddiau a dalwyd gan yr is-gontractwr. Defnyddiwch bunnoedd cyfan yn unig.
 monthlyreturns.costOfMaterials.checkYourAnswersLabel = Cost Deunyddiau
-monthlyreturns.costOfMaterials.error.required = Nodwch gyfanswm cost y deunyddiau mewn punnoedd, wedi’i dalgrynnu i lawr i’r bunt agosaf
+monthlyreturns.costOfMaterials.error.required = Nodwch gyfanswm cost y deunyddiau
 monthlyreturns.costOfMaterials.error.invalid = Mae’n rhaid i gyfanswm costau’r deunyddiau ddefnyddio punnoedd cyfan yn unig.
-monthlyreturns.costOfMaterials.error.maxLength = Mae’n rhaid i gyfanswm cost y deunyddiau fod yn llai na £99,999,999
-monthlyreturns.costOfMaterials.error.maxValue = Mae’n rhaid i gyfanswm cost y deunyddiau fod yn llai na £99,999,999
-monthlyreturns.costOfMaterials.change.hidden = Cost Deunyddiau
+monthlyreturns.costOfMaterials.error.maxLength = Mae’n rhaid i gyfanswm cost y deunyddiau beidio â bod yn fwy na £99,999,999
+monthlyreturns.costOfMaterials.error.maxValue = Mae’n rhaid i gyfanswm cost y deunyddiau beidio â bod yn fwy na £99,999,999
+monthlyreturns.costOfMaterials.change.hidden = cost deunyddiau
 
 monthlyreturns.submitInactivityRequest.title = Gwneud cais anactifedd
 monthlyreturns.submitInactivityRequest.heading = Gwneud cais anactifedd
@@ -369,14 +369,14 @@ monthlyreturns.paymentDetailsConfirmation.yes = Iawn, mae’r wybodaeth yn gywir
 monthlyreturns.paymentDetailsConfirmation.no = Na, mae angen i mi wneud newidiadau
 monthlyreturns.paymentDetailsConfirmation.checkYourAnswersLabel = cadarnhaumanyliontaliad
 monthlyreturns.paymentDetailsConfirmation.error.required = Dewiswch ‘Iawn’ i gadarnhau bod yr wybodaeth rydych wedi’i rhoi yn gywir
-monthlyreturns.paymentDetailsConfirmation.change.hidden = cadarnhaumanyliontaliad
+monthlyreturns.paymentDetailsConfirmation.change.hidden = CadarnhauManylionTaliad
 monthlyreturns.paymentDetailsConfirmation.cancelAmendment = Canslo diwygiad
 
 monthlyreturns.employmentStatusDeclaration.title = Datganiad o’r statws cyflogaeth
 monthlyreturns.employmentStatusDeclaration.heading = Datganiad o’r statws cyflogaeth
 monthlyreturns.employmentStatusDeclaration.checkYourAnswersLabel = Datganiad o’r statws cyflogaeth
 monthlyreturns.employmentStatusDeclaration.legend = A yw statws cyflogaeth pob unigolyn sydd wedi cael ei gynnwys yn y datganiad hwn wedi’i ystyried, ac ni wnaed taliadau o dan gontractau cyflogaeth?
-monthlyreturns.employmentStatusDeclaration.error.required = Dewiswch ‘Iawn’ i gadarnhau statws cyflogaeth eich is-gontractwyr. Dewiswch ‘Na’ os nad yw eu statws cyflogaeth wedi’u cadarnhau
+monthlyreturns.employmentStatusDeclaration.error.required = Dewiswch ‘Iawn’ i gadarnhau statws cyflogaeth eich is-gontractwyr. Dewiswch ‘Na’ os nad yw eu statws cyflogaeth wedi’i gadarnhau
 monthlyreturns.employmentStatusDeclaration.change.hidden = Datganiad Statws Cyflogaeth
 monthlyreturns.employmentStatusDeclaration.confirm = Cadarnhau
 
@@ -394,13 +394,13 @@ monthlyreturns.changeAnswersTotalPayments.details.totalCisDeductions = Cyfanswm 
 
 monthlyreturns.verifiedStatusDeclaration.title = Datganiad o’r statws dilysu
 monthlyreturns.verifiedStatusDeclaration.heading = Datganiad o’r statws dilysu
-monthlyreturns.verifiedStatusDeclaration.legend = A yw pob is-gontractwr sydd wedi cael ei gynnwys yn y datganiad hwn naill ai wedi cael ei ddilysu gan Gyllid a Thollau EF, neu wedi cael ei gynnwys mewn datganiad CIS blaenorol yn y flwyddyn dreth hon, neu’r ddwy flynedd dreth ddiwethaf?
+monthlyreturns.verifiedStatusDeclaration.legend = A yw pob is-gontractwr sydd wedi cael ei gynnwys yn y datganiad hwn naill ai wedi cael ei ddilysu gan Gyllid a Thollau EF, neu wedi cael ei gynnwys mewn datganiadau CIS blaenorol yn y flwyddyn dreth hon, neu’r ddwy flynedd dreth flaenorol?
 monthlyreturns.verifiedStatusDeclaration.checkYourAnswersLabel = Datganiad o’r statws dilysu
 monthlyreturns.verifiedStatusDeclaration.error.required = Dewiswch ‘Iawn’ os yw’ch is-gontractwyr wedi’u dilysu
 monthlyreturns.verifiedStatusDeclaration.change.hidden = Datganiad Statws wedi’i Ddilysu
 monthlyreturns.summarySubcontractorPayments.title = Crynodeb o’r taliadau a wnaed
 monthlyreturns.summarySubcontractorPayments.heading = Crynodeb o’r taliadau a wnaed
-monthlyreturns.summarySubcontractorPayments.intro = Rydym wedi ychwanegu manylion talu {0} o is-gontractwyr.
+monthlyreturns.summarySubcontractorPayments.intro = Rydych wedi ychwanegu manylion talu {0} o is-gontractwyr.
 monthlyreturns.summarySubcontractorPayments.totalPayments.label = Cyfanswm y taliadau i’r is-gontractwr
 monthlyreturns.summarySubcontractorPayments.totalMaterialsCost.label = Cyfanswm cost y deunyddiau
 monthlyreturns.summarySubcontractorPayments.totalCisDeductions.label = Cyfanswm y dreth a ddidynnwyd
@@ -483,7 +483,7 @@ finalvalidations.updateSubcontractorDetails.noNameProvided = Dim enw wedi'i roi
 
 # Sole trader
 finalvalidations.updateSubcontractorDetails.soleTrader.subcontractorName = Enw’r is-gontractwr
-finalvalidations.updateSubcontractorDetails.soleTrader.tradingName = Masnachu
+finalvalidations.updateSubcontractorDetails.soleTrader.tradingName = Enw masnachu
 finalvalidations.updateSubcontractorDetails.soleTrader.names = Enwau
 finalvalidations.updateSubcontractorDetails.soleTrader.names.noneSelected = Heb ddewis un
 finalvalidations.updateSubcontractorDetails.soleTrader.addAddress = Ychwanegu cyfeiriad yr is-gontractwr?
@@ -538,7 +538,7 @@ finalvalidations.reviewContractorDetails.tasklist.emailAddress = Cyfeiriad e-bos
 finalValidations.reviewContractorDetails.taskList.status.incomplete = Anghyflawn
 finalvalidations.reviewContractorDetails.tasklist.fileareturn = Cyflwyno datganiad
 finalvalidations.reviewContractorDetails.tasklist.status.cannotstartyet = Methu dechrau ar y funud
-finalvalidations.reviewContractorDetails.cisreturndashboardlink = Yn ôl i Rheoli’ch chyfrif CIS
+finalvalidations.reviewContractorDetails.cisreturndashboardlink = Yn ôl i Rheoli’ch cyfrif CIS
 
 agent.agentLostAccess.title = Mae’n ddrwg gennym, ond does dim modd i chi ddefnyddio’r gwasanaeth hwn
 agent.agentLostAccess.heading = Mae’n ddrwg gennym, ond does dim modd i chi ddefnyddio’r gwasanaeth hwn
