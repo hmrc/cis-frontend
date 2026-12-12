@@ -22,33 +22,66 @@ import pages.monthlyreturns.CisIdPage
 import play.api.Logging
 import play.api.i18n.I18nSupport
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
+import play.utils.UriEncoding
+import services.CisTaxpayerService
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 
 import javax.inject.Inject
+import scala.concurrent.{ExecutionContext, Future}
+import scala.util.control.NonFatal
 
 class ServiceHomeController @Inject() (
   identify: IdentifierAction,
   getData: DataRetrievalAction,
+  cisTaxpayerService: CisTaxpayerService,
   appConfig: FrontendAppConfig,
   val controllerComponents: MessagesControllerComponents
-) extends FrontendBaseController
+)(implicit ec: ExecutionContext)
+    extends FrontendBaseController
     with I18nSupport
     with Logging {
 
-  def onPageLoad(): Action[AnyContent] =
-    (identify andThen getData) { implicit request =>
-      if (request.isAgent) {
-        request.userAnswers
-          .flatMap(_.get(CisIdPage))
-          .map { cisId =>
-            Redirect(s"${appConfig.constructionIndustryAgentAccountUrl}$cisId")
+  def onPageLoad(cisId: Option[String] = None): Action[AnyContent] =
+    cisId match {
+      case Some(id) =>
+        identify.async { implicit request =>
+          if (!request.isAgent) {
+            Future.successful(Redirect(appConfig.constructionIndustryOrgAccountUrl))
+          } else if (id.isBlank) {
+            Future.successful(Redirect(appConfig.agentClientListUrl))
+          } else {
+            cisTaxpayerService
+              .findForAgent(id)
+              .map {
+                case Some(_) => Redirect(agentAccountUrl(id))
+                case None    => Redirect(appConfig.agentClientListUrl)
+              }
+              .recover { case NonFatal(ex) =>
+                logger.error(s"[ServiceHomeController][onPageLoad] - Failed to resolve authorised client <$id>", ex)
+                Redirect(appConfig.agentClientListUrl)
+              }
           }
-          .getOrElse {
-            logger.error("[ServiceHomeController][onPageLoad] - CisIdPage missing from user answers for agent")
-            Redirect(routes.JourneyRecoveryController.onPageLoad())
+        }
+
+      case None =>
+        (identify andThen getData) { implicit request =>
+          if (!request.isAgent) {
+            Redirect(appConfig.constructionIndustryOrgAccountUrl)
+          } else if (appConfig.multiTabEnabled) {
+            Redirect(appConfig.agentClientListUrl)
+          } else {
+            request.userAnswers
+              .flatMap(_.get(CisIdPage))
+              .filterNot(_.isBlank)
+              .map(id => Redirect(agentAccountUrl(id)))
+              .getOrElse {
+                logger.error("[ServiceHomeController][onPageLoad] - CisIdPage missing from user answers for agent")
+                Redirect(appConfig.agentClientListUrl)
+              }
           }
-      } else {
-        Redirect(appConfig.constructionIndustryOrgAccountUrl)
-      }
+        }
     }
+
+  private def agentAccountUrl(cisId: String): String =
+    s"${appConfig.constructionIndustryAgentAccountUrl}${UriEncoding.encodePathSegment(cisId, "UTF-8")}"
 }
