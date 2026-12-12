@@ -37,5 +37,13 @@ class RequestUserTypeSpec extends AnyWordSpec with Matchers {
     "be false for an unauthenticated request" in {
       RequestUserType.isAgent(fake) mustBe false
     }
+
+    "be true for a plain request marked with IsAgentKey" in {
+      RequestUserType.isAgent(fake.addAttr(RequestUserType.IsAgentKey, true)) mustBe true
+    }
+
+    "be false for a plain request with IsAgentKey set to false" in {
+      RequestUserType.isAgent(fake.addAttr(RequestUserType.IsAgentKey, false)) mustBe false
+    }
   }
 }

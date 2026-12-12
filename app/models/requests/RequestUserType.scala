@@ -16,14 +16,18 @@
 
 package models.requests
 
+import play.api.libs.typedmap.TypedKey
 import play.api.mvc.RequestHeader
 
 object RequestUserType {
+
+  /** Marks a request as coming from an agent on pages that are not behind an identifier action (e.g. error pages). */
+  val IsAgentKey: TypedKey[Boolean] = TypedKey[Boolean]("isAgent")
 
   def isAgent(rh: RequestHeader): Boolean = rh match {
     case r: IdentifierRequest[?]   => r.isAgent
     case r: OptionalDataRequest[?] => r.isAgent
     case r: DataRequestFields[?]   => r.isAgent
-    case _                         => false
+    case _                         => rh.attrs.get(IsAgentKey).contains(true)
   }
 }
