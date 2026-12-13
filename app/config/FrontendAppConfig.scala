@@ -67,6 +67,10 @@ class FrontendAppConfig @Inject() (configuration: Configuration) {
 
   lazy val verifySubcontractorsUrl: String = configuration.get[String]("urls.verifySubcontractors")
 
+  /** Multi-tab entry to the verify journey: contractor-frontend starts a new flow id for the given client. */
+  def verifySubcontractorsStartUrl(cisId: String): String =
+    s"$verifySubcontractorsUrl/start/${urlEncode(cisId)}"
+
   private lazy val manageSubcontractorsBaseUrl: String =
     configuration.get[String]("urls.manageSubcontractors")
 

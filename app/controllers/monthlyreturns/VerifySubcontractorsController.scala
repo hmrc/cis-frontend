@@ -21,7 +21,7 @@ import controllers.actions.*
 import forms.monthlyreturns.VerifySubcontractorsFormProvider
 import models.Mode
 import navigation.Navigator
-import pages.monthlyreturns.VerifySubcontractorsPage
+import pages.monthlyreturns.{CisIdPage, VerifySubcontractorsPage}
 import play.api.data.Form
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
@@ -106,8 +106,14 @@ class VerifySubcontractorsController @Inject() (
               _              <- sessionRepository.set(updatedAnswers)
             } yield value match {
               case true  =>
-                // TODO DTR-9474: Update this redirect once the Verify Subcontractors journey supports multi-tab.
-                Redirect(appConfig.verifySubcontractorsUrl)
+                // Stay in multi-tab: start a new verify flow for this tab's client rather than the single-tab route.
+                Redirect(
+                  updatedAnswers
+                    .get(CisIdPage(subJourneyId))
+                    .filterNot(_.isBlank)
+                    .map(appConfig.verifySubcontractorsStartUrl)
+                    .getOrElse(appConfig.verifySubcontractorsUrl)
+                )
               case false =>
                 Redirect(navigator.nextPage(flowId, VerifySubcontractorsPage(subJourneyId), mode, updatedAnswers))
             }
