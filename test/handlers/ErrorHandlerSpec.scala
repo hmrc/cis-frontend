@@ -85,4 +85,31 @@ class ErrorHandlerSpec extends SpecBase {
       html must include(orgLink)
     }
   }
+
+  private def systemErrorHtml(handler: ErrorHandler): String =
+    handler.internalServerErrorTemplate(using FakeRequest(GET, "/boom")).futureValue.body
+
+  "ErrorHandler.internalServerErrorTemplate" - {
+
+    "must show the agent link for an agent" in {
+      val html = systemErrorHtml(errorHandler(authConnectorReturning(Future.successful(Some(AffinityGroup.Agent)))))
+
+      html must include(agentLink)
+      html must not include orgLink
+    }
+
+    "must show the organisation link for an organisation" in {
+      val html =
+        systemErrorHtml(errorHandler(authConnectorReturning(Future.successful(Some(AffinityGroup.Organisation)))))
+
+      html must include(orgLink)
+      html must not include agentLink
+    }
+
+    "must fall back to the organisation link when the auth lookup fails" in {
+      val html = systemErrorHtml(errorHandler(authConnectorReturning(Future.failed(new RuntimeException("auth down")))))
+
+      html must include(orgLink)
+    }
+  }
 }

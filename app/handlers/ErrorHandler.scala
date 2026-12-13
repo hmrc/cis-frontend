@@ -55,14 +55,14 @@ class ErrorHandler @Inject() (
   ): Future[Html] =
     Future.successful(view(pageTitle, heading, message))
 
-  /** A 404 is handled outside the identifier actions, so the request carries no user type. Look up the affinity group
-    * and mark agents on the request so the shared layout shows the agent links.
+  /** Error pages are rendered outside the identifier actions, so the request carries no user type. Look up the affinity
+    * group and mark agents on the request so the shared layout shows the agent links.
     */
+  private def markAgent(request: RequestHeader): Future[RequestHeader] =
+    isAgent(request).map(agent => if (agent) request.addAttr(RequestUserType.IsAgentKey, true) else request)
+
   override def notFoundTemplate(implicit request: RequestHeader): Future[Html] =
-    isAgent(request).map { agent =>
-      val viewRequest = if (agent) request.addAttr(RequestUserType.IsAgentKey, true) else request
-      notFoundView()(viewRequest, appConfig, messagesApi.preferred(viewRequest))
-    }
+    markAgent(request).map(viewRequest => notFoundView()(viewRequest, appConfig, messagesApi.preferred(viewRequest)))
 
   private def isAgent(request: RequestHeader): Future[Boolean] = {
     given HeaderCarrier = HeaderCarrierConverter.fromRequestAndSession(request, request.session)
@@ -70,7 +70,7 @@ class ErrorHandler @Inject() (
       .retrieve(Retrievals.affinityGroup)(affinityGroup => Future.successful(affinityGroup.contains(Agent)))
       .recover { case ex =>
         logger.info(
-          s"[ErrorHandler][notFoundTemplate] - could not determine affinity group: ${ex.getClass.getSimpleName}"
+          s"[ErrorHandler] - could not determine affinity group: ${ex.getClass.getSimpleName}"
         )
         false
       }
@@ -79,7 +79,9 @@ class ErrorHandler @Inject() (
   override def internalServerErrorTemplate(implicit request: RequestHeader): Future[Html] = {
     val referenceNumber = referenceGenerator.generateReference()
     logger.error(s"CIS internal server error. Reference number: $referenceNumber")
-    Future.successful(systemErrorView(referenceNumber))
+    markAgent(request).map(viewRequest =>
+      systemErrorView(referenceNumber)(viewRequest, appConfig, messagesApi.preferred(viewRequest))
+    )
   }
 
   override def fallbackClientErrorTemplate(implicit request: RequestHeader): Future[Html] =
