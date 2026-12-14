@@ -263,7 +263,7 @@ class VerifySubcontractorsControllerSpec extends SpecBase with MockitoSugar {
       }
     }
 
-    "must redirect to verify subcontractors when 'true' is submitted with ID" in {
+    "must redirect to the multi-tab verify start for this tab's cisId when 'true' is submitted with ID" in {
 
       val flowId = UUID.randomUUID()
       val id     = flowId.toString
@@ -292,7 +292,7 @@ class VerifySubcontractorsControllerSpec extends SpecBase with MockitoSugar {
         val appConfig = application.injector.instanceOf[config.FrontendAppConfig]
 
         status(result) mustEqual SEE_OTHER
-        redirectLocation(result).value mustEqual appConfig.verifySubcontractorsUrl
+        redirectLocation(result).value mustEqual appConfig.verifySubcontractorsStartUrl("1")
 
         val capturedAnswers = ArgumentCaptor.forClass(classOf[UserAnswers])
         verify(mockSessionRepository).set(capturedAnswers.capture())

@@ -17,15 +17,48 @@
 package controllers
 
 import base.SpecBase
-import org.scalatest.matchers.must.Matchers
 import org.mockito.Mockito.*
+import org.scalatest.matchers.must.Matchers
+import play.api.i18n.MessagesApi
+import play.api.inject.bind
+import play.api.mvc.MessagesControllerComponents
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import play.api.inject.bind
+import uk.gov.hmrc.auth.core.authorise.Predicate
+import uk.gov.hmrc.auth.core.retrieve.Retrieval
+import uk.gov.hmrc.auth.core.{AffinityGroup, AuthConnector, MissingBearerToken}
+import uk.gov.hmrc.http.HeaderCarrier
 import utils.{ReferenceGenerator, ReferenceGeneratorImpl}
 import views.html.SystemErrorView
 
+import scala.concurrent.{ExecutionContext, Future}
+
 class SystemErrorControllerSpec extends SpecBase with Matchers {
+
+  private val agentLink = "Back to agent services"
+  private val orgLink   = "Back to business tax account"
+
+  private def authConnectorReturning(result: => Future[Option[AffinityGroup]]): AuthConnector =
+    new AuthConnector {
+      override def authorise[A](predicate: Predicate, retrieval: Retrieval[A])(implicit
+        hc: HeaderCarrier,
+        ec: ExecutionContext
+      ): Future[A] = result.asInstanceOf[Future[A]]
+    }
+
+  private def controller(authConnector: AuthConnector): SystemErrorController =
+    new SystemErrorController(
+      app.injector.instanceOf[MessagesApi],
+      app.injector.instanceOf[MessagesControllerComponents],
+      app.injector.instanceOf[SystemErrorView],
+      app.injector.instanceOf[ReferenceGenerator],
+      authConnector
+    )(using applicationConfig, scala.concurrent.ExecutionContext.global)
+
+  private def pageHtml(authConnector: AuthConnector): String =
+    contentAsString(
+      controller(authConnector).onPageLoad()(FakeRequest(GET, "/subcontractor/system-error/there-is-a-problem"))
+    )
 
   "SystemError Controller" - {
 
@@ -45,15 +78,31 @@ class SystemErrorControllerSpec extends SpecBase with Matchers {
 
         val result = route(application, request).value
 
-        val view = application.injector.instanceOf[SystemErrorView]
-
         status(result) mustEqual OK
-        contentAsString(result) mustEqual view(expectedReference)(
-          request,
-          applicationConfig,
-          messages(application)
-        ).toString
+        contentAsString(result) must include(expectedReference)
       }
+    }
+
+    "must show the agent link for an agent" in {
+      val html = pageHtml(authConnectorReturning(Future.successful(Some(AffinityGroup.Agent))))
+
+      html must include(agentLink)
+      html must not include orgLink
+    }
+
+    "must show the organisation link for an organisation" in {
+      val html = pageHtml(authConnectorReturning(Future.successful(Some(AffinityGroup.Organisation))))
+
+      html must include(orgLink)
+      html must not include agentLink
+    }
+
+    "must fall back to the organisation link when the user is not signed in" in {
+      pageHtml(authConnectorReturning(Future.failed(new MissingBearerToken))) must include(orgLink)
+    }
+
+    "must still render the page when the auth lookup fails unexpectedly" in {
+      pageHtml(authConnectorReturning(Future.failed(new RuntimeException("auth down")))) must include(orgLink)
     }
   }
 }

@@ -28,6 +28,7 @@ import scala.util.Try
 import services.SubcontractorService.{TAX_YEAR_START_DAY, TAX_YEAR_START_MONTH, resolveSubcontractorName}
 import uk.gov.hmrc.http.HeaderCarrier
 import utils.Normalise.nonBlank
+import utils.Utils
 import viewmodels.SelectSubcontractorsViewModel
 
 import java.time.{LocalDate, LocalDateTime}
@@ -160,7 +161,7 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
 
             val viewModel = SelectSubcontractorsViewModel(
               id = subcontractor.subcontractorId.toInt,
-              name = subcontractor.displayName.getOrElse("No name provided"),
+              name = resolveSubcontractorName(subcontractor),
               verificationRequired = required,
               verificationNumber = verificationNumber,
               taxTreatment = taxTreatment
@@ -169,7 +170,8 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
             (viewModel, includedLastMonth)
           }
 
-        val (subcontractorViewModels, includedLastMonthFlags) = rows.unzip
+        val (subcontractorViewModels, includedLastMonthFlags) =
+          Utils.sortByName(rows) { case (vm, _) => vm.name }.unzip
 
         val selectedSubcontractors         = id match {
           case Some(value) => userAnswers.flatMap(_.get(SelectedSubcontractorPage.all(value))).getOrElse(Map.empty)
@@ -246,7 +248,7 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
           data.subcontractors.map { sub =>
             AmendSubcontractor(
               id = sub.subcontractorId.toString,
-              name = resolveSubcontractorName(sub)
+              name = SubcontractorService.resolveIndividualName(sub).getOrElse(resolveSubcontractorName(sub))
             )
           }
 
@@ -296,12 +298,14 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
           data.monthlyReturnItems.flatMap(_.itemResourceReference).toSet
 
         val subcontractors: Seq[AmendSubcontractor] =
-          data.subcontractors.map { sub =>
-            AmendSubcontractor(
-              id = sub.subcontractorId.toString,
-              name = resolveSubcontractorName(sub)
-            )
-          }
+          Utils.sortByName(
+            data.subcontractors.map { sub =>
+              AmendSubcontractor(
+                id = sub.subcontractorId.toString,
+                name = resolveSubcontractorName(sub)
+              )
+            }
+          )(_.name)
 
         val preSelectedIds: Set[String] =
           userAnswers.flatMap(_.get(pages.amend.WhichSubcontractorsToAddPage(id))) match {
@@ -467,7 +471,7 @@ object SubcontractorService {
     sub.subcontractorType.flatMap(t => Try(SubcontractorType.fromString(t)).toOption) match {
       case Some(SubcontractorType.SoleTrader)  =>
         (nonBlank(sub.firstName), nonBlank(sub.surname)) match {
-          case (Some(first), Some(last)) => s"$first $last"
+          case (Some(first), Some(last)) => s"$last, $first"
           case (_, Some(last))           => last
           case _                         => nonBlank(sub.tradingName).getOrElse(NoNameProvided)
         }
@@ -482,4 +486,19 @@ object SubcontractorService {
       case _                                   =>
         NoNameProvided
     }
+
+  def resolveIndividualName(sub: Subcontractor): Option[String] = {
+    val isIndividual: Boolean = sub.subcontractorType
+      .flatMap(t => Try(SubcontractorType.fromString(t)).toOption)
+      .contains(SubcontractorType.SoleTrader)
+
+    val surname: Option[String]  = if (isIndividual) nonBlank(sub.surname) else None
+    val forename: Option[String] = nonBlank(sub.firstName).orElse(nonBlank(sub.secondName))
+
+    surname.map(s => forename.fold(s)(f => s"$s, $f"))
+  }
+
+  def resolveDisplayName(sub: Subcontractor): Option[String] =
+    resolveIndividualName(sub).orElse(nonBlank(sub.displayName))
+
 }

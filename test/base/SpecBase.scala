@@ -64,8 +64,21 @@ trait SpecBase
 
   def messages(app: Application): Messages = app.injector.instanceOf[MessagesApi].preferred(FakeRequest())
 
-  protected def viewRequest[A](request: play.api.mvc.Request[A], isAgent: Boolean): play.api.mvc.Request[A] =
-    models.requests.IdentifierRequest(request, "id", None, None, isAgent = isAgent)
+  /** The request a view is expected to be rendered with. Pass a cisId for agents on pages scoped to a client, as the
+    * service home link in the layout carries it.
+    */
+  protected def viewRequest[A](
+    request: play.api.mvc.Request[A],
+    isAgent: Boolean,
+    cisId: Option[String] = None
+  ): play.api.mvc.Request[A] =
+    models.requests.IdentifierRequest(
+      cisId.fold(request)(id => request.addAttr(models.requests.RequestUserType.CisIdKey, id)),
+      "id",
+      None,
+      None,
+      isAgent = isAgent
+    )
 
   protected def mockSessionRepository(userAnswers: Option[UserAnswers]): SessionRepository = {
     val repository = mock[SessionRepository]
