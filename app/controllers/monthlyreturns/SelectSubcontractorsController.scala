@@ -215,7 +215,7 @@ class SelectSubcontractorsController @Inject() (
                 view(
                   filledForm,
                   model.subcontractors,
-                  appConfig.yourSubcontractorsUrl(cisId),
+                  appConfig.yourSubcontractorsUrlFor(cisId),
                   formAction,
                   preSelectedAction,
                   noneSelectedAction
@@ -261,7 +261,7 @@ class SelectSubcontractorsController @Inject() (
                         view(
                           formWithErrors,
                           model.subcontractors,
-                          appConfig.yourSubcontractorsUrl(cisId),
+                          appConfig.yourSubcontractorsUrlFor(cisId),
                           Some(routes.SelectSubcontractorsController.onSubmitWithId(flowId)),
                           Some(routes.SelectSubcontractorsController.onPageLoadWithId(flowId, Some(true))),
                           Some(routes.SelectSubcontractorsController.onPageLoadWithId(flowId, Some(false)))
