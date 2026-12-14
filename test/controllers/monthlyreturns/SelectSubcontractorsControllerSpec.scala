@@ -294,7 +294,7 @@ class SelectSubcontractorsControllerSpec extends SpecBase with MockitoSugar {
           contentAsString(result) mustBe view(
             form.fill(SelectSubcontractorsFormData(subcontractorsToInclude = Seq(1))),
             subcontractors,
-            app.injector.instanceOf[config.FrontendAppConfig].yourSubcontractorsUrl,
+            app.injector.instanceOf[config.FrontendAppConfig].yourSubcontractorsUrlFor(cisId),
             formAction,
             preSelectedAction,
             noneSelectedAction
