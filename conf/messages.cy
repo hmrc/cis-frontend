@@ -255,6 +255,7 @@ monthlyreturns.selectSubcontractors.p2 = Gallwch hefyd ychwanegu is-gontractwyr 
 monthlyreturns.selectSubcontractors.p2.link = diweddaru’ch rhestr
 monthlyreturns.selectSubcontractors.selectAll.link = Dewis popeth
 monthlyreturns.selectSubcontractors.deselectAll.link = Dad-ddewis popeth
+monthlyreturns.selectSubcontractors.link.hidden = xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 monthlyreturns.selectSubcontractors.table.th.includeThisMonth = I’w cynnwys
 monthlyreturns.selectSubcontractors.table.th.name = Enw
 monthlyreturns.selectSubcontractors.table.th.verificationRequired = Angen dilysiad?
