@@ -23,6 +23,8 @@ import play.api.i18n.{Lang, Messages, MessagesApi, MessagesImpl}
 import play.api.test.FakeRequest
 import views.html.components.CustomSummaryList
 
+import scala.collection.JavaConverters.collectionAsScalaIterableConverter
+
 class CustomSummaryListSpec extends SpecBase {
 
   "CustomSummaryList" - {
@@ -143,6 +145,13 @@ class CustomSummaryListSpec extends SpecBase {
 
       doc.select(".govuk-summary-list__actions-list").size mustBe 0
       doc.select(".govuk-summary-list__actions-list-item").size mustBe 0
+    }
+
+    "must render a unique id for each row key" in new Setup {
+      val doc = Jsoup.parse(customSummaryListRows(rows = selectedRowsNoLinks).body)
+      val ids = doc.select("dt.govuk-summary-list__key").eachAttr("id").asScala.toSeq
+
+      ids mustBe Seq("name-label-1", "name-label-2", "name-label-3")
     }
   }
 
