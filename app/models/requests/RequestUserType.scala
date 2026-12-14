@@ -16,14 +16,32 @@
 
 package models.requests
 
+import play.api.libs.typedmap.TypedKey
 import play.api.mvc.RequestHeader
 
 object RequestUserType {
+
+  /** The client a request is scoped to, set by MultiTabAction once the CIS id has been checked. */
+  val CisIdKey: TypedKey[String] = TypedKey[String]("serviceHomeCisId")
+
+  /** Marks a request as coming from an agent on pages that are not behind an identifier action (e.g. error pages). */
+  val IsAgentKey: TypedKey[Boolean] = TypedKey[Boolean]("isAgent")
+
+  /** The client the request is working on: the id set by MultiTabAction, or failing that the one a CisIdDataRequest
+    * already carries. The service home controller re-checks the id against the agent's authorised clients.
+    */
+  def cisId(rh: RequestHeader): Option[String] =
+    rh.attrs.get(CisIdKey).orElse {
+      rh match {
+        case r: CisIdDataRequest[?] => Some(r.cisId)
+        case _                      => None
+      }
+    }
 
   def isAgent(rh: RequestHeader): Boolean = rh match {
     case r: IdentifierRequest[?]   => r.isAgent
     case r: OptionalDataRequest[?] => r.isAgent
     case r: DataRequestFields[?]   => r.isAgent
-    case _                         => false
+    case _                         => rh.attrs.get(IsAgentKey).contains(true)
   }
 }

@@ -42,6 +42,9 @@ class FrontendAppConfigSpec extends SpecBase {
 
       appConfig.verifySubcontractorsUrl mustBe
         "http://localhost:6998/construction-industry-scheme/subcontractor/verify/newest"
+
+      appConfig.verifySubcontractorsStartUrl("1") mustBe
+        "http://localhost:6998/construction-industry-scheme/subcontractor/verify/newest/start/1"
     }
 
     "must contain the monthly returns tax start day" in new Setup {

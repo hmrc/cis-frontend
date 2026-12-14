@@ -62,8 +62,14 @@ class FrontendAppConfig @Inject() (configuration: Configuration) {
   lazy val taxAgentsAndAdvisorsAuthorisationFormsUrl: String =
     configuration.get[String]("urls.taxAgentsAndAdvisorsAuthorisationForms")
   lazy val clientListSearchUrl: String                       = configuration.get[String]("urls.clientListSearch")
+  lazy val agentClientListUrl: String                        =
+    s"$cisManageFrontendUrl/construction-industry-scheme/management/agent/your-clients"
 
   lazy val verifySubcontractorsUrl: String = configuration.get[String]("urls.verifySubcontractors")
+
+  /** Multi-tab entry to the verify journey: contractor-frontend starts a new flow id for the given client. */
+  def verifySubcontractorsStartUrl(cisId: String): String =
+    s"$verifySubcontractorsUrl/start/${urlEncode(cisId)}"
 
   private lazy val manageSubcontractorsBaseUrl: String =
     configuration.get[String]("urls.manageSubcontractors")

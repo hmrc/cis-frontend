@@ -22,7 +22,8 @@ import org.mockito.Mockito.*
 import org.scalatestplus.mockito.MockitoSugar.mock
 import play.api.http.Status.{OK, SEE_OTHER}
 import play.api.mvc.{AnyContent, Request, Results}
-import models.requests.DataRequest
+import models.requests.{DataRequest, RequestUserType}
+import play.api.test.FakeRequest
 import models.EmployerReference
 import pages.monthlyreturns.CisIdPage
 import java.util.UUID
@@ -73,6 +74,33 @@ class MultiTabActionSpec extends SpecBase {
         .futureValue
 
       result.header.status mustBe OK
+    }
+
+    "pass the scoped CIS ID to the next action as a request attribute when multi-tab is enabled" in {
+      val appConfig = mock[FrontendAppConfig]
+      val action    = new MultiTabAction(appConfig)
+      val flowId    = UUID.randomUUID()
+
+      val userAnswers = emptyUserAnswers.set(CisIdPage(flowId.toString), cisId).get
+      val request     = DataRequest(FakeRequest(), userAnswersId, userAnswers, None, None, true, None)
+
+      when(appConfig.multiTabEnabled).thenReturn(true)
+
+      var seen: Option[String] = None
+
+      val result = action
+        .forJourney(flowId)
+        .invokeBlock(
+          request,
+          r => {
+            seen = RequestUserType.cisId(r)
+            Future.successful(Results.Ok)
+          }
+        )
+        .futureValue
+
+      result.header.status mustBe OK
+      seen mustBe Some(cisId)
     }
 
     "redirect to the CIS Manage Returns dashboard when multi-tab is disabled" in {
