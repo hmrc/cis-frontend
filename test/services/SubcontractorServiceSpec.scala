@@ -21,8 +21,9 @@ import models.UserAnswers
 import models.requests.GetMonthlyReturnForEditRequest
 import models.monthlyreturns.*
 import models.submission.SubcontractorType
+import org.mockito.ArgumentCaptor
 import pages.amend.WhichSubcontractorsToAddPage
-import pages.monthlyreturns.SelectedSubcontractorPage
+import pages.monthlyreturns.{SelectedSubcontractorForFlowPage, SelectedSubcontractorPage}
 import play.api.libs.json.Json
 import org.mockito.ArgumentMatchers.any
 import uk.gov.hmrc.http.HeaderCarrier
@@ -186,6 +187,40 @@ class SubcontractorServiceSpec extends SpecBase {
 
         byId(2).verificationNumber mustBe Some("123457")
         byId(2).taxTreatment mustBe Some("monthlyreturns.selectSubcontractors.taxTreatment.gross")
+      }
+    }
+
+    "sorts subcontractors A-Z, case-insensitively, by surname for individuals and shows the middle name" in {
+      val response = mkResponse(
+        items = Seq.empty,
+        subs = Seq(
+          mkNameSubcontractor(Some("company"), tradingName = Some("Cobalt Construction")).copy(subcontractorId = 1L),
+          mkNameSubcontractor(Some("soletrader"), Some("Blake"), Some("Smith"), secondName = Some("Lee"))
+            .copy(subcontractorId = 2L),
+          mkNameSubcontractor(Some("soletrader"), Some("Alex"), Some("Anderson")).copy(subcontractorId = 3L),
+          mkNameSubcontractor(Some("company"), tradingName = Some("de Silva Ltd")).copy(subcontractorId = 4L)
+        )
+      )
+
+      when(
+        monthlyReturnService.retrieveMonthlyReturnForEditDetails(any[GetMonthlyReturnForEditRequest])(
+          any[HeaderCarrier]
+        )
+      ).thenReturn(Future.successful(response))
+
+      val modelF =
+        service.buildSelectSubcontractorPage(
+          cisId = "1",
+          taxMonth = 1,
+          taxYear = 2026,
+          defaultSelection = None,
+          today = LocalDate.of(2026, 1, 29)
+        )
+
+      whenReady(modelF) { model =>
+        model.subcontractors.map(_.name) mustBe
+          Seq("Anderson, Alex", "Cobalt Construction", "de Silva Ltd", "Smith, Blake")
+        model.subcontractors.map(_.id) mustBe Seq(3, 1, 4, 2)
       }
     }
 
@@ -418,9 +453,14 @@ class SubcontractorServiceSpec extends SpecBase {
     val trust       = Some(SubcontractorType.Trust.value)
     val partnership = Some(SubcontractorType.Partnership.value)
 
-    "returns 'firstName surname' for a sole trader with both names" in {
-      val sub = mkNameSubcontractor(subcontractorType = soleTrader, firstName = Some("John"), surname = Some("Smith"))
-      SubcontractorService.resolveSubcontractorName(sub) mustBe "John Smith"
+    "returns 'surname, firstName' for a sole trader with all names" in {
+      val sub = mkNameSubcontractor(
+        subcontractorType = soleTrader,
+        firstName = Some("John"),
+        secondName = Some("Michael"),
+        surname = Some("Smith")
+      )
+      SubcontractorService.resolveSubcontractorName(sub) mustBe "Smith, John"
     }
 
     "returns surname for a sole trader with only surname" in {
@@ -481,9 +521,10 @@ class SubcontractorServiceSpec extends SpecBase {
       val sub = mkNameSubcontractor(
         subcontractorType = soleTrader,
         firstName = Some("  John  "),
+        secondName = Some("  Michael  "),
         surname = Some("  Smith  ")
       )
-      SubcontractorService.resolveSubcontractorName(sub) mustBe "John Smith"
+      SubcontractorService.resolveSubcontractorName(sub) mustBe "Smith, John"
     }
 
     "treats blank strings as absent" in {
@@ -494,6 +535,25 @@ class SubcontractorServiceSpec extends SpecBase {
         tradingName = Some("Fallback")
       )
       SubcontractorService.resolveSubcontractorName(sub) mustBe "Fallback"
+    }
+
+    "omits a blank middle name from a sole trader display name" in {
+      val sub = mkNameSubcontractor(
+        subcontractorType = soleTrader,
+        firstName = Some("Alex"),
+        secondName = Some("  "),
+        surname = Some("Smith")
+      )
+      SubcontractorService.resolveSubcontractorName(sub) mustBe "Smith, Alex"
+    }
+
+    "returns surname only when a sole trader has a middle name but no first name" in {
+      val sub = mkNameSubcontractor(
+        subcontractorType = soleTrader,
+        secondName = Some("Jordan"),
+        surname = Some("Smith")
+      )
+      SubcontractorService.resolveSubcontractorName(sub) mustBe "Smith"
     }
   }
 
@@ -527,7 +587,7 @@ class SubcontractorServiceSpec extends SpecBase {
       )
 
       whenReady(modelF) { model =>
-        model.subcontractors.map(_.name) mustBe Seq("John Smith", "Acme Ltd")
+        model.subcontractors.map(_.name) mustBe Seq("Smith, John", "Acme Ltd")
         model.subcontractors.map(_.id) mustBe Seq("1", "2")
         model.preSelectedIds mustBe Set("1")
         model.status mustBe Some("STARTED")
@@ -854,17 +914,255 @@ class SubcontractorServiceSpec extends SpecBase {
     }
   }
 
+  // Multi-tab
+  "SubcontractorService.getSelectedSubcontractorsForFinalValidation with ID" - {
+
+    val id      = "11111111-1111-1111-1111-111111111111"
+    val otherId = "22222222-2222-2222-2222-222222222222"
+
+    val ua = emptyUserAnswers
+      .setOrException(
+        pages.monthlyreturns.ReturnTypePage,
+        models.ReturnType.MonthlyAmendedStandardReturn
+      )
+      .setOrException(
+        SelectedSubcontractorPage(1),
+        SelectedSubcontractor(1L, "Subbie 1", None, None, None)
+      )
+      .setOrException(
+        pages.monthlyreturns.ReturnTypePage(id),
+        models.ReturnType.MonthlyStandardReturn
+      )
+      .setOrException(
+        SelectedSubcontractorForFlowPage(id, 1),
+        SelectedSubcontractor(2L, "Subbie 2", None, None, None)
+      )
+      .setOrException(
+        pages.monthlyreturns.ReturnTypePage(otherId),
+        models.ReturnType.MonthlyStandardReturn
+      )
+      .setOrException(
+        SelectedSubcontractorForFlowPage(otherId, 1),
+        SelectedSubcontractor(3L, "Subbie 3", None, None, None)
+      )
+
+    val response = mkResponse(
+      items = Seq.empty,
+      subs = Seq(
+        mkSubcontractor(id = 1L, ref = Some(1001L), verified = Some("N"), verificationDate = None, lastMrDate = None),
+        mkSubcontractor(id = 2L, ref = Some(2002L), verified = Some("N"), verificationDate = None, lastMrDate = None),
+        mkSubcontractor(id = 3L, ref = Some(3003L), verified = Some("N"), verificationDate = None, lastMrDate = None)
+      )
+    )
+
+    "returns only selected subcontractors under the requested ID for a standard return" in {
+      val monthlyReturnService = mock(classOf[MonthlyReturnService])
+      val service              = new SubcontractorService(monthlyReturnService)
+
+      when(
+        monthlyReturnService.retrieveMonthlyReturnForEditDetails(
+          any[GetMonthlyReturnForEditRequest]
+        )(any[HeaderCarrier])
+      ).thenReturn(Future.successful(response))
+
+      val selectedF =
+        service.getSelectedSubcontractorsForFinalValidation("1", 1, 2026, ua, id)
+
+      whenReady(selectedF) { subcontractors =>
+        subcontractors mustBe Seq(response.subcontractors(1))
+
+        val requestCaptor =
+          ArgumentCaptor.forClass(classOf[GetMonthlyReturnForEditRequest])
+
+        verify(monthlyReturnService)
+          .retrieveMonthlyReturnForEditDetails(
+            requestCaptor.capture()
+          )(any[HeaderCarrier])
+
+        requestCaptor.getValue mustBe
+          GetMonthlyReturnForEditRequest("1", 1, 2026, false)
+      }
+    }
+
+    "returns only selected subcontractors under the requested ID for an amended standard return" in {
+      val monthlyReturnService = mock(classOf[MonthlyReturnService])
+      val service              = new SubcontractorService(monthlyReturnService)
+
+      val answers = ua
+        .setOrException(
+          pages.monthlyreturns.ReturnTypePage,
+          models.ReturnType.MonthlyStandardReturn
+        )
+        .setOrException(
+          pages.monthlyreturns.ReturnTypePage(id),
+          models.ReturnType.MonthlyAmendedStandardReturn
+        )
+
+      when(
+        monthlyReturnService.retrieveMonthlyReturnForEditDetails(
+          any[GetMonthlyReturnForEditRequest]
+        )(any[HeaderCarrier])
+      ).thenReturn(Future.successful(response))
+
+      val selectedF =
+        service.getSelectedSubcontractorsForFinalValidation("1", 1, 2026, answers, id)
+
+      whenReady(selectedF) { subcontractors =>
+        subcontractors mustBe Seq(response.subcontractors(1))
+
+        val requestCaptor =
+          ArgumentCaptor.forClass(classOf[GetMonthlyReturnForEditRequest])
+
+        verify(monthlyReturnService)
+          .retrieveMonthlyReturnForEditDetails(
+            requestCaptor.capture()
+          )(any[HeaderCarrier])
+
+        requestCaptor.getValue mustBe
+          GetMonthlyReturnForEditRequest("1", 1, 2026, true)
+      }
+    }
+
+    "fails when selected subcontractors are missing under the requested ID" in {
+      val monthlyReturnService = mock(classOf[MonthlyReturnService])
+      val service              = new SubcontractorService(monthlyReturnService)
+
+      val answers = ua
+        .remove(SelectedSubcontractorPage.all(id))
+        .get
+
+      val selectedF =
+        service.getSelectedSubcontractorsForFinalValidation("1", 1, 2026, answers, id)
+
+      whenReady(selectedF.failed) { exception =>
+        exception mustBe a[IllegalStateException]
+
+        exception.getMessage mustBe
+          "SelectedSubcontractorPage is missing from user answers"
+
+        verifyNoInteractions(monthlyReturnService)
+      }
+    }
+
+    "fails when ReturnTypePage is missing under the requested ID" in {
+      val monthlyReturnService = mock(classOf[MonthlyReturnService])
+      val service              = new SubcontractorService(monthlyReturnService)
+
+      val answers = ua
+        .remove(pages.monthlyreturns.ReturnTypePage(id))
+        .get
+
+      val selectedF =
+        service.getSelectedSubcontractorsForFinalValidation("1", 1, 2026, answers, id)
+
+      whenReady(selectedF.failed) { exception =>
+        exception mustBe a[IllegalStateException]
+
+        exception.getMessage mustBe
+          "ReturnTypePage is missing when loading subcontractors for Final Validation"
+
+        verifyNoInteractions(monthlyReturnService)
+      }
+    }
+
+    "fails when a selected subcontractor under the requested ID cannot be loaded" in {
+      val monthlyReturnService = mock(classOf[MonthlyReturnService])
+      val service              = new SubcontractorService(monthlyReturnService)
+
+      val answers = ua
+        .setOrException(
+          SelectedSubcontractorForFlowPage(id, 1),
+          SelectedSubcontractor(999L, "Missing Subbie", None, None, None)
+        )
+
+      when(
+        monthlyReturnService.retrieveMonthlyReturnForEditDetails(
+          any[GetMonthlyReturnForEditRequest]
+        )(any[HeaderCarrier])
+      ).thenReturn(Future.successful(response))
+
+      val selectedF =
+        service.getSelectedSubcontractorsForFinalValidation("1", 1, 2026, answers, id)
+
+      whenReady(selectedF.failed) { exception =>
+        exception mustBe a[IllegalStateException]
+
+        exception.getMessage mustBe
+          "Unable to load selected subcontractors for Final Validation: 999"
+      }
+    }
+  }
+
+  "SubcontractorService.resolveIndividualName" - {
+
+    val soleTrader = Some(SubcontractorType.SoleTrader.value)
+    val company    = Some(SubcontractorType.Company.value)
+
+    "returns 'Surname, First' for a sole trader with a middle name" in {
+      val sub = mkNameSubcontractor(subcontractorType = soleTrader, firstName = Some("John"), surname = Some("Smith"))
+      SubcontractorService.resolveIndividualName(sub) mustBe Some("Smith, John")
+    }
+
+    "returns only the surname when there are no other names" in {
+      val sub = mkNameSubcontractor(subcontractorType = soleTrader, surname = Some("Smith"))
+      SubcontractorService.resolveIndividualName(sub) mustBe Some("Smith")
+    }
+
+    "trims names and ignores blank first" in {
+      val sub = mkNameSubcontractor(subcontractorType = soleTrader, firstName = Some("  "), surname = Some("  Smith  "))
+      SubcontractorService.resolveIndividualName(sub) mustBe Some("Smith")
+    }
+
+    "returns None for a sole trader with no surname" in {
+      val sub = mkNameSubcontractor(subcontractorType = soleTrader, firstName = Some("John"))
+      SubcontractorService.resolveIndividualName(sub) mustBe None
+    }
+
+    "returns None for a company even when a surname is present" in {
+      val sub = mkNameSubcontractor(subcontractorType = company, surname = Some("Smith"), tradingName = Some("Acme"))
+      SubcontractorService.resolveIndividualName(sub) mustBe None
+    }
+
+    "returns None when subcontractorType is missing" in {
+      SubcontractorService.resolveIndividualName(mkNameSubcontractor(surname = Some("Smith"))) mustBe None
+    }
+  }
+
+  "SubcontractorService.resolveDisplayName" - {
+
+    "formats a sole trader as 'Surname, First'" in {
+      val sub = mkNameSubcontractor(
+        subcontractorType = Some(SubcontractorType.SoleTrader.value),
+        firstName = Some("John"),
+        surname = Some("Smith")
+      )
+      SubcontractorService.resolveDisplayName(sub) mustBe Some("Smith, John")
+    }
+
+    "falls back to the backend displayName when a sole trader has no surname" in {
+      val sub = mkNameSubcontractor(subcontractorType = Some(SubcontractorType.SoleTrader.value))
+      SubcontractorService.resolveDisplayName(sub) mustBe Some("First-name-and-Surname")
+    }
+
+    "uses the backend displayName for a company" in {
+      val sub = mkNameSubcontractor(subcontractorType = Some(SubcontractorType.Company.value), surname = Some("Smith"))
+      SubcontractorService.resolveDisplayName(sub) mustBe Some("First-name-and-Surname")
+    }
+  }
+
   private def mkNameSubcontractor(
     subcontractorType: Option[String] = None,
     firstName: Option[String] = None,
     surname: Option[String] = None,
     tradingName: Option[String] = None,
-    partnershipTradingName: Option[String] = None
+    partnershipTradingName: Option[String] = None,
+    secondName: Option[String] = None
   ): Subcontractor =
     mkSubcontractor(id = 1L, ref = None, verified = None, verificationDate = None, lastMrDate = None)
       .copy(
         subcontractorType = subcontractorType,
         firstName = firstName,
+        secondName = secondName,
         surname = surname,
         tradingName = tradingName,
         partnershipTradingName = partnershipTradingName

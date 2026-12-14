@@ -35,5 +35,14 @@ class MonthlyFinalValidationSourcePageSpec extends SpecBase {
       ).path mustBe JsPath \ "monthlyReturn" \ testId \ "finalvalidation" \ "monthlyFinalValidationSource"
       MonthlyFinalValidationSourcePage(testId).toString mustBe "monthlyFinalValidationSource"
     }
+
+    "have the correct scoped path" in {
+      MonthlyFinalValidationSourcePage("org_flow-1").path mustBe
+        (JsPath \ "monthlyReturn" \ "org_flow-1" \ "finalvalidation" \ "monthlyFinalValidationSource")
+    }
+
+    "have the correct scoped toString" in {
+      MonthlyFinalValidationSourcePage("org_flow-1").toString mustBe "monthlyFinalValidationSource"
+    }
   }
 }

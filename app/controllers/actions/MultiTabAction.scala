@@ -17,9 +17,9 @@
 package controllers.actions
 
 import config.FrontendAppConfig
-import models.requests.DataRequest
+import models.requests.{DataRequest, RequestUserType}
 import pages.monthlyreturns.CisIdPage
-import play.api.mvc.{ActionFilter, Result, Results}
+import play.api.mvc.{ActionRefiner, Result, Results}
 
 import java.util.UUID
 import javax.inject.{Inject, Singleton}
@@ -28,21 +28,21 @@ import scala.concurrent.{ExecutionContext, Future}
 @Singleton
 class MultiTabAction @Inject() (appConfig: FrontendAppConfig)(using ec: ExecutionContext) {
 
-  def forJourney(flowId: UUID): ActionFilter[DataRequest] =
-    new ActionFilter[DataRequest] {
+  def forJourney(flowId: UUID): ActionRefiner[DataRequest, DataRequest] =
+    new ActionRefiner[DataRequest, DataRequest] {
       override protected def executionContext: ExecutionContext = ec
 
-      override protected def filter[A](request: DataRequest[A]): Future[Option[Result]] =
+      override protected def refine[A](request: DataRequest[A]): Future[Either[Result, DataRequest[A]]] =
         Future.successful {
           request.userAnswers.get(CisIdPage(flowId.toString)) match {
             case Some(cisId) if !cisId.isBlank && !appConfig.multiTabEnabled =>
-              Some(Results.Redirect(appConfig.returnsLandingPageUrl(cisId, None)))
+              Left(Results.Redirect(appConfig.returnsLandingPageUrl(cisId, None)))
 
             case Some(cisId) if !cisId.isBlank =>
-              None
+              Right(request.copy(request = request.request.addAttr(RequestUserType.CisIdKey, cisId)))
 
             case _ =>
-              Some(Results.Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
+              Left(Results.Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
           }
         }
     }

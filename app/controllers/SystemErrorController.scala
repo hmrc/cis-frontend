@@ -17,27 +17,34 @@
 package controllers
 
 import config.FrontendAppConfig
-import javax.inject.Inject
+import handlers.AgentRequestMarker
+import play.api.Logging
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
+import uk.gov.hmrc.auth.core.AuthConnector
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import utils.ReferenceGenerator
 import views.html.SystemErrorView
-import play.api.Logging
+
+import javax.inject.Inject
+import scala.concurrent.ExecutionContext
 
 class SystemErrorController @Inject() (
   override val messagesApi: MessagesApi,
   val controllerComponents: MessagesControllerComponents,
   view: SystemErrorView,
-  referenceGenerator: ReferenceGenerator
-)(implicit appConfig: FrontendAppConfig)
+  referenceGenerator: ReferenceGenerator,
+  override val authConnector: AuthConnector
+)(implicit appConfig: FrontendAppConfig, ec: ExecutionContext)
     extends FrontendBaseController
     with I18nSupport
-    with Logging {
+    with AgentRequestMarker {
 
-  def onPageLoad: Action[AnyContent] = Action { implicit request =>
+  def onPageLoad: Action[AnyContent] = Action.async { request =>
     val referenceNumber = referenceGenerator.generateReference()
     logger.error(s"CIS internal server error. Reference number: $referenceNumber")
-    Ok(view(referenceNumber))
+    markAgent(request).map { viewRequest =>
+      Ok(view(referenceNumber)(viewRequest, appConfig, messagesApi.preferred(viewRequest)))
+    }
   }
 }
