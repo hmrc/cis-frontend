@@ -36,6 +36,7 @@ import services.{AmendMonthlyReturnService, MonthlyReturnService, SubcontractorS
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.play.http.HeaderCarrierConverter
+import utils.Normalise.nonBlank
 import utils.TypeUtils.toFuture
 import utils.Utils.toBigDecimal
 import views.html.amend.WhatDoYouWantToAmendStandardView
@@ -117,7 +118,9 @@ class WhatDoYouWantToAmendStandardController @Inject() (
                                                 .getOrElse("No name provided"),
                                               totalPaymentsMade = item.totalPayments.flatMap(toBigDecimal),
                                               costOfMaterials = item.costOfMaterials.flatMap(toBigDecimal),
-                                              totalTaxDeducted = item.totalDeducted.flatMap(toBigDecimal)
+                                              totalTaxDeducted = item.totalDeducted.flatMap(toBigDecimal),
+                                              verificationNumber = nonBlank(item.verificationNumber)
+                                                .orElse(nonBlank(sub.verificationNumber))
                                             )
                                           }
                                           .distinctBy(_.id)

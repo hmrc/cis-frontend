@@ -33,6 +33,7 @@ import models.requests.{GetMonthlyReturnCompleteRequest, GetMonthlyReturnForEdit
 import pages.QuestionPage
 import pages.agent.AgentClientDataPage
 import uk.gov.hmrc.http.{HeaderCarrier, UpstreamErrorResponse}
+import utils.Normalise.nonBlank
 import utils.UserAnswerUtils.clearMonthlyReturnJourney
 import utils.Utils.toBigDecimal
 import viewmodels.SelectSubcontractorsViewModel
@@ -227,7 +228,8 @@ class MonthlyReturnService @Inject() (
                 vm.name,
                 existing.flatMap(_.totalPaymentsMade),
                 existing.flatMap(_.costOfMaterials),
-                existing.flatMap(_.totalTaxDeducted)
+                existing.flatMap(_.totalTaxDeducted),
+                verificationNumber = nonBlank(vm.verificationNumber)
               )
             )
           }
@@ -550,7 +552,8 @@ class MonthlyReturnService @Inject() (
                 name = SubcontractorService.resolveDisplayName(sub).getOrElse("No name provided"),
                 totalPaymentsMade = toBigDecimal(item.totalPayments),
                 costOfMaterials = toBigDecimal(item.costOfMaterials),
-                totalTaxDeducted = toBigDecimal(item.totalDeducted)
+                totalTaxDeducted = toBigDecimal(item.totalDeducted),
+                verificationNumber = nonBlank(item.verificationNumber).orElse(nonBlank(sub.verificationNumber))
               )
             }
         }
@@ -621,7 +624,8 @@ class MonthlyReturnService @Inject() (
                 name = sub.displayName.getOrElse("No name provided"),
                 totalPaymentsMade = toBigDecimal(item.totalPayments),
                 costOfMaterials = toBigDecimal(item.costOfMaterials),
-                totalTaxDeducted = toBigDecimal(item.totalDeducted)
+                totalTaxDeducted = toBigDecimal(item.totalDeducted),
+                verificationNumber = nonBlank(item.verificationNumber).orElse(nonBlank(sub.verificationNumber))
               )
             }
         }
@@ -967,7 +971,10 @@ class MonthlyReturnService @Inject() (
                                          name = resolvedName,
                                          totalPaymentsMade = toBigDecimal(item.totalPayments),
                                          costOfMaterials = toBigDecimal(item.costOfMaterials),
-                                         totalTaxDeducted = toBigDecimal(item.totalDeducted)
+                                         totalTaxDeducted = toBigDecimal(item.totalDeducted),
+                                         verificationNumber = nonBlank(item.verificationNumber).orElse(
+                                           matchedSubcontractor.flatMap(sub => nonBlank(sub.verificationNumber))
+                                         )
                                        )
                                      )
                                      .toEither
@@ -1007,7 +1014,10 @@ class MonthlyReturnService @Inject() (
                                          name = resolvedName,
                                          totalPaymentsMade = toBigDecimal(item.totalPayments),
                                          costOfMaterials = toBigDecimal(item.costOfMaterials),
-                                         totalTaxDeducted = toBigDecimal(item.totalDeducted)
+                                         totalTaxDeducted = toBigDecimal(item.totalDeducted),
+                                         verificationNumber = nonBlank(item.verificationNumber).orElse(
+                                           matchedSubcontractor.flatMap(sub => nonBlank(sub.verificationNumber))
+                                         )
                                        )
                                      )
                                      .toEither

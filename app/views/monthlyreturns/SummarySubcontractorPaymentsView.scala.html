@@ -19,13 +19,17 @@
 @import viewmodels.govuk.all._
 @import viewmodels.implicits._
 @import viewmodels.checkAnswers.monthlyreturns.SummarySubcontractorPaymentsViewModel
+@import uk.gov.hmrc.govukfrontend.views.viewmodels.content.Text
+@import uk.gov.hmrc.govukfrontend.views.viewmodels.table._
 
 @this(
         layout: templates.Layout,
         govukButton: GovukButton,
+        govukSummaryList: GovukSummaryList,
+        govukTable: GovukTable,
         h1: H1,
-        paragraph: Paragraph,
-        govukSummaryList: GovukSummaryList
+        h2: H2,
+        printLink: PrintLink
 )
 
 @(
@@ -37,14 +41,39 @@
 
     @h1("monthlyreturns.summarySubcontractorPayments.heading")
 
-    @if(viewModel.subcontractorCount != 1) {
-        @paragraph(
-            message = "monthlyreturns.summarySubcontractorPayments.intro",
-            args = Seq(viewModel.subcontractorCount)
-        )
-    }
+    @h2("monthlyreturns.summarySubcontractorPayments.paymentDetails.heading")
 
     @govukSummaryList(SummaryListViewModel(viewModel.rows))
+
+    @h2(messages(viewModel.paymentsHeadingKey, viewModel.subcontractorCount))
+
+    @govukTable(
+        Table(
+            firstCellIsHeader = true,
+            head = Some(
+                Seq(
+                    messages("monthlyreturns.summarySubcontractorPayments.table.subcontractor"),
+                    messages("monthlyreturns.summarySubcontractorPayments.table.verificationNumber"),
+                    messages("monthlyreturns.summarySubcontractorPayments.table.paymentsMade"),
+                    messages("monthlyreturns.summarySubcontractorPayments.table.costOfMaterials"),
+                    messages("monthlyreturns.summarySubcontractorPayments.table.taxDeducted")
+                ).map { heading =>
+                    HeadCell(content = Text(heading))
+                }
+            ),
+            rows = viewModel.paymentRows.map { payment =>
+                Seq(
+                    TableRow(Text(payment.name)),
+                    TableRow(Text(payment.verificationNumber)),
+                    TableRow(Text(payment.paymentsMade)),
+                    TableRow(Text(payment.costOfMaterials)),
+                    TableRow(Text(payment.taxDeducted))
+                )
+            }
+        )
+    )
+
+    @printLink("monthlyreturns.summarySubcontractorPayments.printThisPage")
 
     @govukButton(
         ButtonViewModel(messages("site.continue"))
