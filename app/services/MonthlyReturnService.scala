@@ -272,7 +272,8 @@ class MonthlyReturnService @Inject() (
                 vm.name,
                 existing.flatMap(_.totalPaymentsMade),
                 existing.flatMap(_.costOfMaterials),
-                existing.flatMap(_.totalTaxDeducted)
+                existing.flatMap(_.totalTaxDeducted),
+                verificationNumber = nonBlank(vm.verificationNumber)
               )
             )
           }

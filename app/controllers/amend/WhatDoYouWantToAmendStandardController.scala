@@ -256,7 +256,9 @@ class WhatDoYouWantToAmendStandardController @Inject() (
                                                   .getOrElse("No name provided"),
                                                 totalPaymentsMade = item.totalPayments.flatMap(toBigDecimal),
                                                 costOfMaterials = item.costOfMaterials.flatMap(toBigDecimal),
-                                                totalTaxDeducted = item.totalDeducted.flatMap(toBigDecimal)
+                                                totalTaxDeducted = item.totalDeducted.flatMap(toBigDecimal),
+                                                verificationNumber = nonBlank(item.verificationNumber)
+                                                  .orElse(nonBlank(sub.verificationNumber))
                                               )
                                             }
                                             .distinctBy(_.id)

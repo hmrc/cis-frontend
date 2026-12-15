@@ -84,7 +84,8 @@ class SummarySubcontractorPaymentsController @Inject() (
         subcontractorCount = subcontractors.size,
         totalPayments = totalPayments,
         totalMaterialsCost = totalMaterialsCost,
-        totalCisDeductions = totalCisDeductions
+        totalCisDeductions = totalCisDeductions,
+        subcontractors = subcontractors
       )
 
       val buttonAction =

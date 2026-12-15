@@ -223,7 +223,16 @@ class SummarySubcontractorPaymentsControllerSpec extends SpecBase with MockitoSu
           subcontractorCount = 1,
           totalPayments = BigDecimal(1000).setScale(2, RoundingMode.HALF_DOWN),
           totalMaterialsCost = BigDecimal(200).setScale(2, RoundingMode.HALF_DOWN),
-          totalCisDeductions = BigDecimal(160).setScale(2, RoundingMode.HALF_DOWN)
+          totalCisDeductions = BigDecimal(160).setScale(2, RoundingMode.HALF_DOWN),
+          subcontractors = Seq(
+            SelectedSubcontractor(
+              201,
+              "Scoped Alpha Ltd",
+              Some(BigDecimal(1000)),
+              Some(BigDecimal(200)),
+              Some(BigDecimal(160))
+            )
+          )
         )(messages(application))
 
         val buttonAction = Some(
