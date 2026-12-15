@@ -69,7 +69,7 @@ class FrontendAppConfig @Inject() (configuration: Configuration) {
 
   def yourSubcontractorsUrlFor(cisId: String): String =
     s"${yourSubcontractorsUrl.stripSuffix("/retrieve")}/${urlEncode(cisId)}/get-subcontractor-list"
-  
+
   /** Multi-tab entry to the verify journey: contractor-frontend starts a new flow id for the given client. */
   def verifySubcontractorsStartUrl(cisId: String): String =
     s"$verifySubcontractorsUrl/start/${urlEncode(cisId)}"
