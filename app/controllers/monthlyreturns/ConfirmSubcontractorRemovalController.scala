@@ -263,9 +263,7 @@ class ConfirmSubcontractorRemovalController @Inject() (
       case Some(payload) =>
         (for {
           _              <- monthlyReturnService.deleteMonthlyReturnItem(payload)
-          selectedIds     = ua.get(WhichSubcontractorsToAddPage(subJourneyId))
-                              .getOrElse(Set.empty) - payload.subcontractorId.toString
-          ua1            <- Future.fromTry(ua.set(WhichSubcontractorsToAddPage(subJourneyId), selectedIds))
+          ua1            <- Future.fromTry(ua.remove(WhichSubcontractorsToAddPage(subJourneyId)))
           updatedAnswers <- Future.fromTry(ua1.remove(SelectedSubcontractorForFlowPage(subJourneyId, index)))
           _              <- sessionRepository.set(updatedAnswers)
         } yield redirectAfterDeleteWithId(updatedAnswers, flowId))

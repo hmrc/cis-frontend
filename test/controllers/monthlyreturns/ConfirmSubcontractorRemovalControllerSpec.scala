@@ -680,7 +680,7 @@ class ConfirmSubcontractorRemovalControllerSpec extends SpecBase with MockitoSug
         val savedAnswers = captor.getValue
 
         savedAnswers.get(SelectedSubcontractorForFlowPage(subJourneyId, index)) mustBe None
-        savedAnswers.get(WhichSubcontractorsToAddPage(subJourneyId)) mustBe Some(Set.empty[String])
+        savedAnswers.get(WhichSubcontractorsToAddPage(subJourneyId)) mustBe None
         savedAnswers.get(ConfirmSubcontractorRemovalForFlowPage(subJourneyId, index)) mustBe Some(true)
         savedAnswers.get(DateConfirmPaymentsPage(subJourneyId)) mustBe Some(LocalDate.of(2025, 1, 1))
 
@@ -750,7 +750,7 @@ class ConfirmSubcontractorRemovalControllerSpec extends SpecBase with MockitoSug
 
         savedAnswers.get(SelectedSubcontractorForFlowPage(subJourneyId, index)) mustBe None
         savedAnswers.get(SelectedSubcontractorForFlowPage(subJourneyId, 2)) mustBe Some(remainingSubcontractor)
-        savedAnswers.get(WhichSubcontractorsToAddPage(subJourneyId)) mustBe Some(Set("999"))
+        savedAnswers.get(WhichSubcontractorsToAddPage(subJourneyId)) mustBe None
         savedAnswers.get(MonthlyFinalValidationContinuationPage(subJourneyId)) mustBe Some(CheckMode.toString)
       }
     }
@@ -802,7 +802,7 @@ class ConfirmSubcontractorRemovalControllerSpec extends SpecBase with MockitoSug
 
           val savedAnswers = captor.getValue
 
-          savedAnswers.get(WhichSubcontractorsToAddPage(subJourneyId)) mustBe Some(Set.empty[String])
+          savedAnswers.get(WhichSubcontractorsToAddPage(subJourneyId)) mustBe None
           savedAnswers.get(SelectedSubcontractorForFlowPage(subJourneyId, index)) mustBe None
         }
       }
