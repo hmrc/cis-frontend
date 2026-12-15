@@ -20,7 +20,7 @@
     govukErrorSummary: GovukErrorSummary,
     govukRadios: GovukRadios,
     govukButton: GovukButton,
-    fieldSet: components.FieldSet
+    h1: components.H1
 )
 
 @(
@@ -40,19 +40,16 @@
             @govukErrorSummary(ErrorSummaryViewModel(form, errorLinkOverrides = Map("value" -> "value_0")))
         }
 
-        @fieldSet(
-            legend = "monthlyreturns.verifiedStatusDeclaration.heading"
-        ) {
+        @h1("monthlyreturns.verifiedStatusDeclaration.heading")
 
-            @govukRadios(
-                RadiosViewModel.yesNo(
-                    field = form("value"),
-                    legend = LegendViewModel(
-                        messages("monthlyreturns.verifiedStatusDeclaration.legend")
-                    ).withCssClass("govuk-fieldset__legend--m")
-                )
+        @govukRadios(
+            RadiosViewModel.yesNo(
+                field = form("value"),
+                legend = LegendViewModel(
+                    messages("monthlyreturns.verifiedStatusDeclaration.legend")
+                ).withCssClass("govuk-fieldset__legend--m")
             )
-        }
+        )
 
         @govukButton(
             ButtonViewModel(messages("site.confirm"))

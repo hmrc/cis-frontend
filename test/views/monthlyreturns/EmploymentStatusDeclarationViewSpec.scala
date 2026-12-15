@@ -30,9 +30,11 @@ class EmploymentStatusDeclarationViewSpec extends SpecBase {
   "EmploymentStatusDeclarationView" - {
     "must render the page with the correct html elements" in new Setup {
       val doc: Document = Jsoup.parse(html.toString)
-      doc.title                 must include(messages("monthlyreturns.employmentStatusDeclaration.title"))
-      doc.select("h1").text     must include(messages("monthlyreturns.employmentStatusDeclaration.heading"))
-      doc.select("legend").text must include(messages("monthlyreturns.employmentStatusDeclaration.legend"))
+      doc.title must include(messages("monthlyreturns.employmentStatusDeclaration.title"))
+      doc.select("h1").text mustBe messages("monthlyreturns.employmentStatusDeclaration.heading")
+      doc.select("legend").text mustBe messages("monthlyreturns.employmentStatusDeclaration.legend")
+      doc.select("fieldset").size() mustBe 1
+      doc.select("legend h1").size() mustBe 0
 
       doc.getElementsByClass("govuk-button").text must include(
         messages("monthlyreturns.employmentStatusDeclaration.confirm")
