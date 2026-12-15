@@ -838,5 +838,98 @@ class ConfirmSubcontractorRemovalControllerSpec extends SpecBase with MockitoSug
         verify(mockSessionRepository, never()).set(any[UserAnswers])
       }
     }
+
+    Seq(
+      "missing"   -> None,
+      "populated" -> Some(Set("123", "999")),
+      "empty"     -> Some(Set.empty[String]),
+      "stale"     -> Some(Set("123"))
+    ).foreach { case (description, cachedSelection) =>
+      s"must invalidate $description cached subcontractor selection after successful removal" in {
+
+        val mockSessionRepository    = mock[SessionRepository]
+        val mockMonthlyReturnService = mock[MonthlyReturnService]
+
+        when(mockSessionRepository.set(any()))
+          .thenReturn(Future.successful(true))
+
+        when(mockMonthlyReturnService.deleteMonthlyReturnItem(any())(any[HeaderCarrier]))
+          .thenReturn(Future.successful(()))
+
+        val remainingSubcontractor = SelectedSubcontractor(
+          id = 999L,
+          name = "Another Ltd",
+          totalPaymentsMade = Some(BigDecimal(200)),
+          costOfMaterials = Some(BigDecimal(50)),
+          totalTaxDeducted = Some(BigDecimal(30))
+        )
+
+        val baseAnswers = uaWithSubcontractor
+          .setOrException(IsResumedMonthlyReturnPage, true)
+          .setOrException(
+            MonthlyFinalValidationContinuationPage,
+            CheckMode.toString
+          )
+          .setOrException(
+            SelectedSubcontractorPage(2),
+            remainingSubcontractor
+          )
+
+        val ua = cachedSelection match {
+          case Some(ids) =>
+            baseAnswers.setOrException(WhichSubcontractorsToAddPage, ids)
+
+          case None =>
+            baseAnswers
+        }
+
+        val application = applicationBuilder(userAnswers = Some(ua))
+          .configure("features.multi-tab-enabled" -> false)
+          .overrides(
+            bind[SessionRepository].toInstance(mockSessionRepository),
+            bind[MonthlyReturnService].toInstance(mockMonthlyReturnService)
+          )
+          .build()
+
+        running(application) {
+          val request = FakeRequest(POST, routePost(CheckMode))
+            .withFormUrlEncodedBody("value" -> "true")
+
+          val result = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+
+          redirectLocation(result).value mustEqual
+            controllers.monthlyreturns.routes.SubcontractorDetailsAddedController
+              .onPageLoadAfterFinalValidation(CheckMode)
+              .url
+
+          val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+
+          verify(mockSessionRepository).set(captor.capture())
+
+          val savedAnswers = captor.getValue
+
+          savedAnswers.get(WhichSubcontractorsToAddPage) mustBe None
+
+          savedAnswers.get(SelectedSubcontractorPage(index)) mustBe None
+
+          savedAnswers.get(SelectedSubcontractorPage(2)) mustBe
+            Some(remainingSubcontractor)
+
+          verify(mockMonthlyReturnService).deleteMonthlyReturnItem(
+            eqTo(
+              DeleteMonthlyReturnItemRequest(
+                instanceId = "abc-123",
+                taxYear = 2025,
+                taxMonth = 1,
+                subcontractorId = subcontractorId,
+                amendment = "N"
+              )
+            )
+          )(any[HeaderCarrier])
+        }
+      }
+    }
   }
 }

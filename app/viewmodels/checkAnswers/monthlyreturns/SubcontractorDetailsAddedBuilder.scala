@@ -22,7 +22,7 @@ import pages.amend.AmendmentDetailsPage
 import pages.monthlyreturns.{OriginalSubcontractorCountPage, SelectedSubcontractorPage}
 import utils.Utils
 
-import java.util.{Locale, UUID}
+import java.util.UUID
 
 object SubcontractorDetailsAddedBuilder {
 
