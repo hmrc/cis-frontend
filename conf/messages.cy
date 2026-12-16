@@ -234,15 +234,15 @@ fileYourNilReturn.p1 = Defnyddiwch y gwasanaeth hwn i gadarnhau nad ydych wedi t
 fileYourNilReturn.p2 = Gallwch hefyd gyflwyno cais anactifedd wrth gwblhau datganiad 'dim' os nad ydych yn disgwyl talu unrhyw is-gontractwyr yn ystod y chwe mis nesaf.
 fileYourNilReturn.p3 = Efallai y codir cosb arnoch os na wnewch hyn.
 
-monthlyreturns.dateConfirmPayments.title = Ar gyfer pa gyfnod datganiad rydych yn cyflwyno'r datganiad?
-monthlyreturns.dateConfirmPayments.heading = Ar gyfer pa gyfnod datganiad rydych yn cyflwyno'r datganiad?
-monthlyreturns.dateConfirmPayments.nilreturn.title = Ar gyfer pa gyfnod datganiad ‘dim’ rydych yn cyflwyno'r datganiad?
-monthlyreturns.dateConfirmPayments.nilreturn.heading = Ar gyfer pa gyfnod datganiad ‘dim’ rydych yn cyflwyno'r datganiad?
+monthlyreturns.dateConfirmPayments.title = Ar gyfer pa gyfnod datganiad rydych yn cyflwyno’r datganiad?
+monthlyreturns.dateConfirmPayments.heading = Ar gyfer pa gyfnod datganiad rydych yn cyflwyno’r datganiad?
+monthlyreturns.dateConfirmPayments.nilreturn.title = Ar gyfer pa gyfnod datganiad ‘dim’ rydych yn cyflwyno’r datganiad?
+monthlyreturns.dateConfirmPayments.nilreturn.heading = Ar gyfer pa gyfnod datganiad ‘dim’ rydych yn cyflwyno’r datganiad?
 monthlyreturns.dateConfirmPayments.error.duplicate = Mae datganiad misol ar gyfer y dyddiad hwn yn bodoli eisoes
 monthlyreturns.dateConfirmPayments.paragraph = Mae ‘cyfnod datganiad’ yn rhedeg o 6ed y mis hyd at 5ed y mis nesaf. Er enghraifft, ar gyfer y cyfnod o 6 Rhagfyr i 5 Ionawr 2025, nodwch 1 2025.
 monthlyreturns.dateConfirmPayments.warning = Mae’n ofynnol yn ôl y gyfraith i chi gyflwyno’r datganiad hwn erbyn y dyddiad cau (sef y 19eg o bob mis). Mae’n bosibl y codir cosb am ddatganiadau hwyr.
 monthlyreturns.dateConfirmPayments.p1.prefix = Ni allwch newid cyfnod datganiad ar ôl i chi ddechrau. Mae’n rhaid i chi
-monthlyreturns.dateConfirmPayments.p1.link = ddileu'r datganiad bresennol
+monthlyreturns.dateConfirmPayments.p1.link = ddileu’r datganiad bresennol
 monthlyreturns.dateConfirmPayments.legendText = Nodwch fis a blwyddyn
 monthlyreturns.dateConfirmPayments.checkYourAnswersLabel = Cyfnod dod i ben y datganiad
 
@@ -262,7 +262,7 @@ monthlyreturns.selectSubcontractors.table.th.taxTreatment = Triniaeth o ran tret
 monthlyreturns.selectSubcontractors.noSubcontractors = Nid oes unrhyw is-gontractwr wedi cael ei ychwanegu eto
 monthlyreturns.selectSubcontractors.includeThisMonth.accessibleLabel = Cynnwys is-gontractwr {0}. {1}
 monthlyreturns.selectSubcontractors.error.required = Nid ydych wedi dewis unrhyw is-gontractwyr
-monthlyreturns.selectSubcontractor.noNameProvided = Dim enw wedi'i roi
+monthlyreturns.selectSubcontractor.noNameProvided = Dim enw wedi’i roi
 monthlyreturns.selectSubcontractors.unknown = Anhysbys
 monthlyreturns.selectSubcontractors.taxTreatment.standard = Cyfradd safonol
 monthlyreturns.selectSubcontractors.taxTreatment.higher = Cyfradd uwch
@@ -302,7 +302,7 @@ paymentDetails.change.hidden = Manylion Talu
 
 monthlyreturns.costOfMaterials.title = Faint wnaeth yr is-gontractwr hwn ei wario ar gostau deunydd?
 monthlyreturns.costOfMaterials.heading = Faint y gwnaeth {0} ei dalu am gost y deunyddiau?
-monthlyreturns.costOfMaterials.hint = Nodwch gyfanswm costau'r deunyddiau a dalwyd gan yr is-gontractwr. Defnyddiwch bunnoedd cyfan yn unig.
+monthlyreturns.costOfMaterials.hint = Nodwch gyfanswm costau’r deunyddiau a dalwyd gan yr is-gontractwr. Defnyddiwch bunnoedd cyfan yn unig.
 monthlyreturns.costOfMaterials.checkYourAnswersLabel = Cost Deunyddiau
 monthlyreturns.costOfMaterials.error.required = Nodwch gyfanswm cost y deunyddiau
 monthlyreturns.costOfMaterials.error.invalid = Mae’n rhaid i gyfanswm costau’r deunyddiau ddefnyddio punnoedd cyfan yn unig.
@@ -478,7 +478,7 @@ finalvalidations.updateSubcontractorDetails.phoneNumber = Rhif ffôn
 finalvalidations.updateSubcontractorDetails.mobilePhoneNumber = Rhif ffôn symudol
 finalvalidations.updateSubcontractorDetails.addWorksReferenceNumber = Ychwanegu cyfeirnod y gwaith?
 finalvalidations.updateSubcontractorDetails.worksReferenceNumber = Cyfeirnod y gwaith
-finalvalidations.updateSubcontractorDetails.noNameProvided = Dim enw wedi'i roi
+finalvalidations.updateSubcontractorDetails.noNameProvided = Dim enw wedi’i roi
 
 # Sole trader
 finalvalidations.updateSubcontractorDetails.soleTrader.subcontractorName = Enw’r is-gontractwr
@@ -548,7 +548,7 @@ agent.agentLostAccess.bullet.item.1.prefix = eich awdurdodi trwy ei
 agent.agentLostAccess.bullet.item.1.link = gyfrif ar-lein CThEF
 agent.agentLostAccess.bullet.item.2.prefix = lawrlwytho a chwblhau
 agent.agentLostAccess.bullet.item.2.link = ffurflen 64-8
-agent.agentLostAccess.bullet.item.2.suffix = eich awdurdodi drwy'r post
+agent.agentLostAccess.bullet.item.2.suffix = eich awdurdodi drwy’r post
 agent.agentLostAccess.p2 = Gall gymryd hyd at 5 diwrnod gwaith i awdurdodiadau newydd ymddangos yn eich cyfrif.
 agent.agentLostAccess.return.link = Dychwelyd i’r rhestr o gleientiaid
 
