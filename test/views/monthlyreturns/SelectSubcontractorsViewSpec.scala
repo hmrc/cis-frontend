@@ -39,14 +39,17 @@ class SelectSubcontractorsViewSpec extends SpecBase {
     }
 
     "must render the correct links for add subcontractor, select all and deselect all" in new Setup {
-      val html     = view(form, subcontractors, updateYourListUrl)
-      val doc      = Jsoup.parse(html.body)
-      val linkText = doc.getElementsByClass("govuk-link").eachText()
-      val hidden   = messages("monthlyreturns.selectSubcontractors.link.hidden")
+      val html       = view(form, subcontractors, updateYourListUrl)
+      val doc        = Jsoup.parse(html.body)
+      val linkText   = doc.getElementsByClass("govuk-link").eachText()
+      val visible    = doc.select("a.govuk-link span[aria-hidden=true]").eachText()
+      val hiddenText = doc.select("a.govuk-link span.govuk-visually-hidden").eachText()
 
-      linkText must contain(messages("monthlyreturns.selectSubcontractors.p2.link"))
-      linkText must contain(s"${messages("monthlyreturns.selectSubcontractors.selectAll.link")} $hidden")
-      linkText must contain(s"${messages("monthlyreturns.selectSubcontractors.deselectAll.link")} $hidden")
+      linkText   must contain(messages("monthlyreturns.selectSubcontractors.p2.link"))
+      visible    must contain(messages("monthlyreturns.selectSubcontractors.selectAll.link"))
+      visible    must contain(messages("monthlyreturns.selectSubcontractors.deselectAll.link"))
+      hiddenText must contain(messages("monthlyreturns.selectSubcontractors.selectAll.link.hidden"))
+      hiddenText must contain(messages("monthlyreturns.selectSubcontractors.deselectAll.link.hidden"))
     }
 
     "must render update your list link with correct URL" in new Setup {

@@ -33,12 +33,14 @@
 )(implicit messages: Messages)
 
 @link(href: String, textKey: String, hiddenTextKey: String) = {
-    <a href="@href" class="govuk-link @if(bold){govuk-!-font-weight-bold}" @if(isNewTab){rel="noreferrer noopener" target="_blank"}>
+<a href="@href" class="govuk-link @if(bold){govuk-!-font-weight-bold}" @if(isNewTab){rel="noreferrer noopener" target="_blank"}>
+    @if(hiddenTextKey.nonEmpty) {
+        <span aria-hidden="true">@{Html(messages(textKey))}</span>
+        <span class="govuk-visually-hidden">@messages(hiddenTextKey)</span>
+    } else {
         @{Html(messages(textKey))}
-        @if(hiddenTextKey.nonEmpty) {
-            <span class="govuk-visually-hidden">@messages(hiddenTextKey)</span>
-        }
-    </a>
+    }
+</a>
 }
 
 <p class="govuk-body @if(extraClasses.nonEmpty){@extraClasses}">
