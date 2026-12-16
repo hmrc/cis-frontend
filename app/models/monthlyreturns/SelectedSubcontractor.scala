@@ -23,7 +23,8 @@ case class SelectedSubcontractor(
   name: String,
   totalPaymentsMade: Option[BigDecimal],
   costOfMaterials: Option[BigDecimal],
-  totalTaxDeducted: Option[BigDecimal]
+  totalTaxDeducted: Option[BigDecimal],
+  verificationNumber: Option[String] = None
 ) {
   def isComplete: Boolean = totalPaymentsMade.isDefined && costOfMaterials.isDefined && totalTaxDeducted.isDefined
 }
