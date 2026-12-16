@@ -23,6 +23,8 @@ import play.api.Application
 import play.api.i18n.Messages
 import play.api.test.FakeRequest
 import play.twirl.api.HtmlFormat
+import models.monthlyreturns.SelectedSubcontractor
+import play.api.i18n.{Lang, MessagesImpl}
 import viewmodels.checkAnswers.monthlyreturns.SummarySubcontractorPaymentsViewModel
 import views.html.monthlyreturns.SummarySubcontractorPaymentsView
 
@@ -42,30 +44,91 @@ class SummarySubcontractorPaymentsViewSpec extends SpecBase {
       doc.select("a").text  must include(messages("site.continue"))
     }
 
-    "must not render intro paragraph when count is 1" in new Setup {
-      val html: HtmlFormat.Appendable = view(viewModel(1, totalPayments, totalMaterialsCost, totalCisDeductions))
+    "must render payment details and a singular payments heading for 1 subcontractor" in new Setup {
+      val html: HtmlFormat.Appendable = view(
+        viewModel(1, BigDecimal("100.00"), BigDecimal("40.00"), BigDecimal("30.00"), Seq(oneSubcontractor))
+      )
       val doc: Document               = Jsoup.parse(html.body)
 
-      doc.body().text must not include messages("monthlyreturns.summarySubcontractorPayments.intro", 1)
+      doc.select("h2").text must include(messages("monthlyreturns.summarySubcontractorPayments.paymentDetails.heading"))
+      doc.select("h2").text must include(
+        messages("monthlyreturns.summarySubcontractorPayments.paymentsMade.heading.single", 1)
+      )
     }
 
-    "must render intro paragraph when count is greater than 1" in new Setup {
+    "must render a plural payments heading when more than 1 subcontractor is added" in new Setup {
+      val html: HtmlFormat.Appendable =
+        view(viewModel(subcontractorCount, totalPayments, totalMaterialsCost, totalCisDeductions, paymentRows))
+      val doc: Document               = Jsoup.parse(html.body)
+
+      doc.select("h2").text must include(
+        messages("monthlyreturns.summarySubcontractorPayments.paymentsMade.heading.multiple", subcontractorCount)
+      )
+    }
+
+    "must render a plural payments heading when no subcontractors are added" in new Setup {
+      val html: HtmlFormat.Appendable = view(viewModel(0, BigDecimal(0), BigDecimal(0), BigDecimal(0)))
+      val doc: Document               = Jsoup.parse(html.body)
+
+      doc.select("h2").text must include(
+        messages("monthlyreturns.summarySubcontractorPayments.paymentsMade.heading.multiple", 0)
+      )
+    }
+
+    "must render a payments table for each subcontractor with amounts to 2 decimal places" in new Setup {
+      val html: HtmlFormat.Appendable = view(
+        viewModel(2, BigDecimal("400.50"), BigDecimal("40.00"), BigDecimal("30.10"), paymentRows)
+      )
+      val doc: Document               = Jsoup.parse(html.body)
+
+      val tableHead = doc.select("table thead tr").text
+      tableHead must include(messages("monthlyreturns.summarySubcontractorPayments.table.subcontractor"))
+      tableHead must include(messages("monthlyreturns.summarySubcontractorPayments.table.verificationNumber"))
+      tableHead must include(messages("monthlyreturns.summarySubcontractorPayments.table.paymentsMade"))
+      tableHead must include(messages("monthlyreturns.summarySubcontractorPayments.table.costOfMaterials"))
+      tableHead must include(messages("monthlyreturns.summarySubcontractorPayments.table.taxDeducted"))
+
+      val tableRows = doc.select("table tbody tr")
+      tableRows.size mustBe 2
+      tableRows.get(0).text must include("Amy Ltd")
+      tableRows.get(0).text must include("V0001")
+      tableRows.get(0).text must include("£100.50")
+      tableRows.get(0).text must include("£40.00")
+      tableRows.get(0).text must include("£30.10")
+      tableRows.get(1).text must include("Zed Ltd")
+      tableRows.get(1).select("th, td").get(1).text mustBe ""
+    }
+
+    "must render a print link that opens the browser print dialog" in new Setup {
       val html: HtmlFormat.Appendable =
         view(viewModel(subcontractorCount, totalPayments, totalMaterialsCost, totalCisDeductions))
       val doc: Document               = Jsoup.parse(html.body)
 
-      doc.select("p").text must include(
-        messages("monthlyreturns.summarySubcontractorPayments.intro", subcontractorCount)
-      )
+      val printLink = doc.select("a#print-link")
+      printLink.text mustBe messages("monthlyreturns.summarySubcontractorPayments.printThisPage")
+      printLink.attr("href") mustBe "#"
+      printLink.attr("data-module") mustBe "hmrc-print-link"
     }
 
-    "must render intro paragraph when count is 0" in new Setup {
-      val html: HtmlFormat.Appendable = view(viewModel(0, totalPayments, totalMaterialsCost, totalCisDeductions))
+    "must render the Welsh payments heading and table labels" in new Setup {
+      val welshMessages: Messages     = MessagesImpl(Lang("cy"), app.injector.instanceOf[play.api.i18n.MessagesApi])
+      val html: HtmlFormat.Appendable =
+        view(viewModel(1, BigDecimal(100), BigDecimal(40), BigDecimal(30), Seq(oneSubcontractor)))(
+          request,
+          welshMessages
+        )
       val doc: Document               = Jsoup.parse(html.body)
 
-      doc.select("p").text must include(
-        messages("monthlyreturns.summarySubcontractorPayments.intro", 0)
+      doc.select("h2").text             must include(
+        welshMessages("monthlyreturns.summarySubcontractorPayments.paymentDetails.heading")
       )
+      doc.select("h2").text             must include(
+        welshMessages("monthlyreturns.summarySubcontractorPayments.paymentsMade.heading.single", 1)
+      )
+      doc.select("table thead tr").text must include(
+        welshMessages("monthlyreturns.summarySubcontractorPayments.table.verificationNumber")
+      )
+      doc.select("a#print-link").text mustBe welshMessages("monthlyreturns.summarySubcontractorPayments.printThisPage")
     }
 
     "must render summary list with correct totals" in new Setup {
@@ -128,8 +191,39 @@ class SummarySubcontractorPaymentsViewSpec extends SpecBase {
     val totalPayments      = BigDecimal(3600)
     val totalMaterialsCost = BigDecimal(900)
     val totalCisDeductions = BigDecimal(540)
+    val oneSubcontractor   = SelectedSubcontractor(
+      id = 1L,
+      name = "Test Individual 1",
+      totalPaymentsMade = Some(BigDecimal("100.00")),
+      costOfMaterials = Some(BigDecimal("40.00")),
+      totalTaxDeducted = Some(BigDecimal("30.00")),
+      verificationNumber = Some("V123")
+    )
+    val paymentRows        = Seq(
+      SelectedSubcontractor(
+        id = 2L,
+        name = "Zed Ltd",
+        totalPaymentsMade = Some(BigDecimal(300)),
+        costOfMaterials = Some(BigDecimal(0)),
+        totalTaxDeducted = Some(BigDecimal(0))
+      ),
+      SelectedSubcontractor(
+        id = 1L,
+        name = "Amy Ltd",
+        totalPaymentsMade = Some(BigDecimal("100.5")),
+        costOfMaterials = Some(BigDecimal(40)),
+        totalTaxDeducted = Some(BigDecimal("30.1")),
+        verificationNumber = Some("V0001")
+      )
+    )
 
-    def viewModel(count: Int, payments: BigDecimal, materials: BigDecimal, deductions: BigDecimal) =
-      SummarySubcontractorPaymentsViewModel(count, payments, materials, deductions)
+    def viewModel(
+      count: Int,
+      payments: BigDecimal,
+      materials: BigDecimal,
+      deductions: BigDecimal,
+      subcontractors: Seq[SelectedSubcontractor] = Nil
+    ) =
+      SummarySubcontractorPaymentsViewModel(count, payments, materials, deductions, subcontractors)
   }
 }

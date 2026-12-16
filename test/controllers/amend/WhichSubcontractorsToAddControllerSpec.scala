@@ -64,6 +64,7 @@ class WhichSubcontractorsToAddControllerSpec extends SpecBase with MockitoSugar 
   private def fullSubcontractor(id: Long): models.monthlyreturns.Subcontractor = {
     val subcontractor = mock[models.monthlyreturns.Subcontractor]
     when(subcontractor.subcontractorId).thenReturn(id)
+    when(subcontractor.verificationNumber).thenReturn(None)
     subcontractor
   }
 

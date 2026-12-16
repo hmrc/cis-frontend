@@ -16,6 +16,7 @@
 
 package viewmodels.checkAnswers.monthlyreturns
 
+import models.monthlyreturns.SelectedSubcontractor
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.must.Matchers
 import play.api.i18n.Messages
@@ -83,6 +84,74 @@ class SummarySubcontractorPaymentsViewModelSpec extends AnyFreeSpec with Matcher
       vm.rows.head.value.content.asHtml.toString must include("£999.99")
       vm.rows(1).value.content.asHtml.toString   must include("£500.50")
       vm.rows(2).value.content.asHtml.toString   must include("£100.25")
+    }
+
+    "must use the singular payments heading when there is 1 subcontractor" in {
+      val vm = SummarySubcontractorPaymentsViewModel(1, BigDecimal(100), BigDecimal(0), BigDecimal(0))
+      vm.paymentsHeadingKey mustBe "monthlyreturns.summarySubcontractorPayments.paymentsMade.heading.single"
+    }
+
+    "must use the plural payments heading when there is more than 1 subcontractor" in {
+      val vm = SummarySubcontractorPaymentsViewModel(3, BigDecimal(100), BigDecimal(0), BigDecimal(0))
+      vm.paymentsHeadingKey mustBe "monthlyreturns.summarySubcontractorPayments.paymentsMade.heading.multiple"
+    }
+
+    "must format each payment row to 2 decimal places and keep the verification number" in {
+      val vm = SummarySubcontractorPaymentsViewModel(
+        subcontractorCount = 1,
+        totalPayments = BigDecimal("100.5"),
+        totalMaterialsCost = BigDecimal("40"),
+        totalCisDeductions = BigDecimal("30.1"),
+        subcontractors = Seq(
+          SelectedSubcontractor(
+            id = 1L,
+            name = "Test Individual 1",
+            totalPaymentsMade = Some(BigDecimal("100.5")),
+            costOfMaterials = Some(BigDecimal("40")),
+            totalTaxDeducted = Some(BigDecimal("30.1")),
+            verificationNumber = Some("V1234567890")
+          )
+        )
+      )
+
+      vm.paymentRows mustBe Seq(
+        SummarySubcontractorPaymentRow(
+          name = "Test Individual 1",
+          verificationNumber = "V1234567890",
+          paymentsMade = "£100.50",
+          costOfMaterials = "£40.00",
+          taxDeducted = "£30.10"
+        )
+      )
+    }
+
+    "must sort payment rows by subcontractor name" in {
+      val vm = SummarySubcontractorPaymentsViewModel(
+        subcontractorCount = 2,
+        totalPayments = BigDecimal(0),
+        totalMaterialsCost = BigDecimal(0),
+        totalCisDeductions = BigDecimal(0),
+        subcontractors = Seq(
+          SelectedSubcontractor(2L, "Zed Ltd", Some(BigDecimal(1)), Some(BigDecimal(0)), Some(BigDecimal(0))),
+          SelectedSubcontractor(1L, "Amy Ltd", Some(BigDecimal(2)), Some(BigDecimal(0)), Some(BigDecimal(0)))
+        )
+      )
+
+      vm.paymentRows.map(_.name) mustBe Seq("Amy Ltd", "Zed Ltd")
+    }
+
+    "must leave the verification number blank when it is not in session" in {
+      val vm = SummarySubcontractorPaymentsViewModel(
+        subcontractorCount = 1,
+        totalPayments = BigDecimal(10),
+        totalMaterialsCost = BigDecimal(0),
+        totalCisDeductions = BigDecimal(0),
+        subcontractors = Seq(
+          SelectedSubcontractor(1L, "Amy Ltd", Some(BigDecimal(10)), Some(BigDecimal(0)), Some(BigDecimal(0)))
+        )
+      )
+
+      vm.paymentRows.head.verificationNumber mustBe ""
     }
   }
 }

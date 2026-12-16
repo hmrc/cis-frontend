@@ -39,7 +39,7 @@ monthlyreturns.checkYourAnswers.title = Gwiriwch eich atebion cyn cyflwyno’ch 
 monthlyreturns.checkYourAnswers.heading = Gwiriwch eich atebion cyn cyflwyno’ch datganiad
 monthlyreturns.checkYourAnswers.returnDetails.heading = Manylion y datganiad
 monthlyreturns.checkYourAnswers.emailConfirmation.heading = E-bost cadarnhau
-monthlyreturns.checkYourAnswers.submitSection.button = Cadarnhau a pharhau
+monthlyreturns.checkYourAnswers.submitSection.button = Cadarnhau a chyflwyno
 
 journeyRecovery.continue.title = Mae’n ddrwg gennym – mae problem gyda’r gwasanaeth hwn
 journeyRecovery.continue.heading = Mae’n ddrwg gennym – mae problem gyda’r gwasanaeth hwn
@@ -404,6 +404,14 @@ monthlyreturns.summarySubcontractorPayments.intro = Rydych wedi ychwanegu manyli
 monthlyreturns.summarySubcontractorPayments.totalPayments.label = Cyfanswm y taliadau i’r is-gontractwr
 monthlyreturns.summarySubcontractorPayments.totalMaterialsCost.label = Cyfanswm cost y deunyddiau
 monthlyreturns.summarySubcontractorPayments.totalCisDeductions.label = Cyfanswm y dreth a ddidynnwyd
+monthlyreturns.summarySubcontractorPayments.paymentsMade.heading.single = Taliadau wedi eu gwneud i {0} i is-gontractwr
+monthlyreturns.summarySubcontractorPayments.paymentsMade.heading.multiple = Taliadau wedi eu gwneud i {0} o is-gontractwyr
+monthlyreturns.summarySubcontractorPayments.table.subcontractor = Is-gontractwr
+monthlyreturns.summarySubcontractorPayments.table.verificationNumber = Rhif dilysu
+monthlyreturns.summarySubcontractorPayments.table.paymentsMade = Taliadau a wnaed
+monthlyreturns.summarySubcontractorPayments.table.costOfMaterials = Cost deunyddiau
+monthlyreturns.summarySubcontractorPayments.table.taxDeducted = Treth a ddidynnwyd
+monthlyreturns.summarySubcontractorPayments.printThisPage = Argraffu’r dudalen hon
 
 monthlyreturns.submissionUnsuccessfulResubmit.title = Mae yna broblem gyda’ch cyflwyniad
 monthlyreturns.submissionUnsuccessfulResubmit.heading = Mae yna broblem gyda’ch cyflwyniad

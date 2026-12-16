@@ -16,17 +16,35 @@
 
 package viewmodels.checkAnswers.monthlyreturns
 
+import models.monthlyreturns.SelectedSubcontractor
 import play.api.i18n.Messages
 import uk.gov.hmrc.govukfrontend.views.viewmodels.content.Text
 import uk.gov.hmrc.govukfrontend.views.viewmodels.summarylist.SummaryListRow
-import utils.MoneyFormat
+import utils.{MoneyFormat, Utils}
 import viewmodels.govuk.summarylist._
 import viewmodels.implicits._
 
+case class SummarySubcontractorPaymentRow(
+  name: String,
+  verificationNumber: String,
+  paymentsMade: String,
+  costOfMaterials: String,
+  taxDeducted: String
+)
+
 case class SummarySubcontractorPaymentsViewModel(
   subcontractorCount: Int,
-  rows: Seq[SummaryListRow]
-)
+  rows: Seq[SummaryListRow],
+  paymentRows: Seq[SummarySubcontractorPaymentRow]
+) {
+
+  def paymentsHeadingKey: String =
+    if (subcontractorCount == 1) {
+      "monthlyreturns.summarySubcontractorPayments.paymentsMade.heading.single"
+    } else {
+      "monthlyreturns.summarySubcontractorPayments.paymentsMade.heading.multiple"
+    }
+}
 
 object SummarySubcontractorPaymentsViewModel {
 
@@ -37,7 +55,8 @@ object SummarySubcontractorPaymentsViewModel {
     subcontractorCount: Int,
     totalPayments: BigDecimal,
     totalMaterialsCost: BigDecimal,
-    totalCisDeductions: BigDecimal
+    totalCisDeductions: BigDecimal,
+    subcontractors: Seq[SelectedSubcontractor] = Nil
   )(implicit messages: Messages): SummarySubcontractorPaymentsViewModel =
     SummarySubcontractorPaymentsViewModel(
       subcontractorCount = subcontractorCount,
@@ -54,6 +73,15 @@ object SummarySubcontractorPaymentsViewModel {
           key = "monthlyreturns.summarySubcontractorPayments.totalCisDeductions.label",
           value = ValueViewModel(Text(formatAmount(totalCisDeductions)))
         )
-      )
+      ),
+      paymentRows = Utils.sortByName(subcontractors)(_.name).map { subcontractor =>
+        SummarySubcontractorPaymentRow(
+          name = subcontractor.name,
+          verificationNumber = subcontractor.verificationNumber.getOrElse(""),
+          paymentsMade = formatAmount(subcontractor.totalPaymentsMade.getOrElse(BigDecimal(0))),
+          costOfMaterials = formatAmount(subcontractor.costOfMaterials.getOrElse(BigDecimal(0))),
+          taxDeducted = formatAmount(subcontractor.totalTaxDeducted.getOrElse(BigDecimal(0)))
+        )
+      }
     )
 }

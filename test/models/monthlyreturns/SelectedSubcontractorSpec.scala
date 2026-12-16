@@ -67,6 +67,7 @@ class SelectedSubcontractorSpec extends AnyWordSpec with Matchers {
       parsed.totalPaymentsMade mustBe None
       parsed.costOfMaterials mustBe None
       parsed.totalTaxDeducted mustBe None
+      parsed.verificationNumber mustBe None
     }
 
     "parse JSON with all fields populated" in {
@@ -89,6 +90,20 @@ class SelectedSubcontractorSpec extends AnyWordSpec with Matchers {
       parsed.totalPaymentsMade mustBe Some(2000.75)
       parsed.costOfMaterials mustBe Some(500.25)
       parsed.totalTaxDeducted mustBe Some(400.00)
+      parsed.verificationNumber mustBe None
+    }
+
+    "round-trip a verification number when one is stored" in {
+      val model = SelectedSubcontractor(
+        id = 123L,
+        name = "Test Subcontractor Ltd",
+        totalPaymentsMade = Some(1500.50),
+        costOfMaterials = Some(250.00),
+        totalTaxDeducted = Some(300.10),
+        verificationNumber = Some("V1234567890")
+      )
+
+      Json.toJson(model).as[SelectedSubcontractor] mustBe model
     }
 
     "fail to parse when id is missing" in {

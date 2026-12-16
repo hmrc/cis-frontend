@@ -32,6 +32,7 @@ import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import repositories.SessionRepository
 import services.{MonthlyReturnService, SubcontractorService}
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
+import utils.Normalise.nonBlank
 import views.html.amend.WhichSubcontractorsToAddView
 
 import java.util.UUID
@@ -147,6 +148,9 @@ class WhichSubcontractorsToAddController @Inject() (
                           )
                         ),
                       value =>
+                        val verificationById                    = model.fullSubcontractors
+                          .map(sub => sub.subcontractorId.toString -> nonBlank(sub.verificationNumber))
+                          .toMap
                         val selectedSubcontractors              = model.subcontractors
                           .filter(subcontractor => value.contains(subcontractor.id))
                           .map { subcontractor =>
@@ -162,7 +166,11 @@ class WhichSubcontractorsToAddController @Inject() (
                               name = subcontractor.name,
                               totalPaymentsMade = existingSelectedSubcontractor.flatMap(_.totalPaymentsMade),
                               costOfMaterials = existingSelectedSubcontractor.flatMap(_.costOfMaterials),
-                              totalTaxDeducted = existingSelectedSubcontractor.flatMap(_.totalTaxDeducted)
+                              totalTaxDeducted = existingSelectedSubcontractor.flatMap(_.totalTaxDeducted),
+                              verificationNumber = verificationById
+                                .get(subcontractor.id)
+                                .flatten
+                                .orElse(existingSelectedSubcontractor.flatMap(_.verificationNumber))
                             )
                           }
                         val selectedSubcontractorIds: Set[Long] = value.map(_.toLong)
@@ -328,6 +336,9 @@ class WhichSubcontractorsToAddController @Inject() (
                           )
                         ),
                       value => {
+                        val verificationById       = model.fullSubcontractors
+                          .map(sub => sub.subcontractorId.toString -> nonBlank(sub.verificationNumber))
+                          .toMap
                         val selectedSubcontractors = model.subcontractors
                           .filter(subcontractor => value.contains(subcontractor.id))
                           .map { subcontractor =>
@@ -343,7 +354,11 @@ class WhichSubcontractorsToAddController @Inject() (
                               name = subcontractor.name,
                               totalPaymentsMade = existingSelectedSubcontractor.flatMap(_.totalPaymentsMade),
                               costOfMaterials = existingSelectedSubcontractor.flatMap(_.costOfMaterials),
-                              totalTaxDeducted = existingSelectedSubcontractor.flatMap(_.totalTaxDeducted)
+                              totalTaxDeducted = existingSelectedSubcontractor.flatMap(_.totalTaxDeducted),
+                              verificationNumber = verificationById
+                                .get(subcontractor.id)
+                                .flatten
+                                .orElse(existingSelectedSubcontractor.flatMap(_.verificationNumber))
                             )
                           }
 
