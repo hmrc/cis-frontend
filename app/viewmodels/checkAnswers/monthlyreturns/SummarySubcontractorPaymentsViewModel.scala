@@ -20,12 +20,9 @@ import models.monthlyreturns.SelectedSubcontractor
 import play.api.i18n.Messages
 import uk.gov.hmrc.govukfrontend.views.viewmodels.content.Text
 import uk.gov.hmrc.govukfrontend.views.viewmodels.summarylist.SummaryListRow
-import utils.MoneyFormat
+import utils.{MoneyFormat, Utils}
 import viewmodels.govuk.summarylist._
 import viewmodels.implicits._
-
-import java.text.Collator
-import java.util.Locale
 
 case class SummarySubcontractorPaymentRow(
   name: String,
@@ -54,19 +51,6 @@ object SummarySubcontractorPaymentsViewModel {
   private def formatAmount(amt: BigDecimal): String =
     s"£${MoneyFormat.twoDp(amt)}"
 
-  private def sortByName(subcontractors: Seq[SelectedSubcontractor]): Seq[SelectedSubcontractor] = {
-    val collator = Collator.getInstance(Locale.UK)
-    collator.setStrength(Collator.SECONDARY)
-    subcontractors.sortWith { (left, right) =>
-      val (leftName, rightName) = (left.name.trim, right.name.trim)
-      if (leftName.isEmpty != rightName.isEmpty) {
-        rightName.isEmpty
-      } else {
-        collator.compare(leftName, rightName) < 0
-      }
-    }
-  }
-
   def apply(
     subcontractorCount: Int,
     totalPayments: BigDecimal,
@@ -90,7 +74,7 @@ object SummarySubcontractorPaymentsViewModel {
           value = ValueViewModel(Text(formatAmount(totalCisDeductions)))
         )
       ),
-      paymentRows = sortByName(subcontractors).map { subcontractor =>
+      paymentRows = Utils.sortByName(subcontractors)(_.name).map { subcontractor =>
         SummarySubcontractorPaymentRow(
           name = subcontractor.name,
           verificationNumber = subcontractor.verificationNumber.getOrElse(""),
