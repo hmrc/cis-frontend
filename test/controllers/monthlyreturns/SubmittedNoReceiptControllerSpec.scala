@@ -714,7 +714,7 @@ class SubmittedNoReceiptControllerSpec extends SpecBase {
                   submissionType = submissionType,
                   cisId = cisId
                 )
-              )(viewRequest(request, isAgent = true), applicationConfig, messages(app)).toString
+              )(viewRequest(request, isAgent = true, Some(cisId)), applicationConfig, messages(app)).toString
 
             running(app) {
               val result = route(app, request).value
@@ -783,7 +783,7 @@ class SubmittedNoReceiptControllerSpec extends SpecBase {
                   submissionType = submissionType,
                   cisId = cisId
                 )
-              )(viewRequest(request, isAgent = true), applicationConfig, messages(app)).toString
+              )(viewRequest(request, isAgent = true, Some(cisId)), applicationConfig, messages(app)).toString
 
             running(app) {
               val result = route(app, request).value

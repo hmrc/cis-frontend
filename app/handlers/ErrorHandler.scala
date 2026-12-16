@@ -17,12 +17,12 @@
 package handlers
 
 import config.FrontendAppConfig
-import play.api.Logging
 import utils.ReferenceGenerator
 import javax.inject.{Inject, Singleton}
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.RequestHeader
 import play.twirl.api.Html
+import uk.gov.hmrc.auth.core.AuthConnector
 import uk.gov.hmrc.play.bootstrap.frontend.http.FrontendErrorHandler
 import views.html.{AccessDeniedView, ErrorTemplate, PageNotFoundView, SystemErrorView}
 
@@ -35,11 +35,12 @@ class ErrorHandler @Inject() (
   notFoundView: PageNotFoundView,
   systemErrorView: SystemErrorView,
   accessDeniedView: AccessDeniedView,
-  referenceGenerator: ReferenceGenerator
+  referenceGenerator: ReferenceGenerator,
+  override val authConnector: AuthConnector
 )(implicit val ec: ExecutionContext, appConfig: FrontendAppConfig)
     extends FrontendErrorHandler
     with I18nSupport
-    with Logging {
+    with AgentRequestMarker {
 
   override def standardErrorTemplate(pageTitle: String, heading: String, message: String)(implicit
     request: RequestHeader
@@ -47,12 +48,14 @@ class ErrorHandler @Inject() (
     Future.successful(view(pageTitle, heading, message))
 
   override def notFoundTemplate(implicit request: RequestHeader): Future[Html] =
-    Future.successful(notFoundView())
+    markAgent(request).map(viewRequest => notFoundView()(viewRequest, appConfig, messagesApi.preferred(viewRequest)))
 
   override def internalServerErrorTemplate(implicit request: RequestHeader): Future[Html] = {
     val referenceNumber = referenceGenerator.generateReference()
     logger.error(s"CIS internal server error. Reference number: $referenceNumber")
-    Future.successful(systemErrorView(referenceNumber))
+    markAgent(request).map(viewRequest =>
+      systemErrorView(referenceNumber)(viewRequest, appConfig, messagesApi.preferred(viewRequest))
+    )
   }
 
   override def fallbackClientErrorTemplate(implicit request: RequestHeader): Future[Html] =

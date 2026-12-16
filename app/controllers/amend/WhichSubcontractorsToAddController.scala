@@ -24,8 +24,8 @@ import models.finalvalidation.MonthlyFinalValidationSource
 import models.monthlyreturns.SelectedSubcontractor
 import navigation.Navigator
 import pages.amend.WhichSubcontractorsToAddPage
-import pages.finalvalidations.{FinalValidationDraftIdPage, MonthlyFinalValidationContinuationPage, MonthlyFinalValidationSourcePage}
-import pages.monthlyreturns.{CisIdPage, DateConfirmPaymentsPage, OriginalSubcontractorCountPage, ReturnTypePage, SelectedSubcontractorPage}
+import pages.finalvalidations.*
+import pages.monthlyreturns.*
 import play.api.Logging
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
@@ -34,6 +34,7 @@ import services.{MonthlyReturnService, SubcontractorService}
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import views.html.amend.WhichSubcontractorsToAddView
 
+import java.util.UUID
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.Try
@@ -45,6 +46,7 @@ class WhichSubcontractorsToAddController @Inject() (
   identify: IdentifierAction,
   getData: DataRetrievalAction,
   requireData: DataRequiredAction,
+  multiTabAction: MultiTabAction,
   formProvider: WhichSubcontractorsToAddFormProvider,
   subcontractorService: SubcontractorService,
   monthlyReturnService: MonthlyReturnService,
@@ -218,4 +220,231 @@ class WhichSubcontractorsToAddController @Inject() (
           Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
         }
   }
+
+  // Multi-tab
+  def onPageLoadWithId(flowId: UUID, mode: Mode): Action[AnyContent] =
+    (identify andThen getData andThen requireData andThen multiTabAction.forJourney(flowId)).async { implicit request =>
+      val id = flowId.toString
+      val ua = request.userAnswers
+
+      val requiredAnswers = for {
+        cisId      <- ua.get(CisIdPage(id))
+        taxDate    <- ua.get(DateConfirmPaymentsPage(id))
+        returnType <- ua.get(ReturnTypePage(id))
+      } yield (cisId, taxDate.getMonthValue, taxDate.getYear, returnType.amendmentFlag == "Y")
+
+      requiredAnswers
+        .map { case (cisId, taxMonth, taxYear, isAmendment) =>
+          monthlyReturnService.isEditable(cisId, taxMonth, taxYear, isAmendment).flatMap {
+            case true =>
+              subcontractorService
+                .buildAmendWhichSubcontractorsPage(
+                  cisId,
+                  taxMonth,
+                  taxYear,
+                  Some(ua),
+                  isAmendment,
+                  id
+                )
+                .map { model =>
+                  val form = formProvider(model.subcontractors)
+
+                  val selectedIds = ua
+                    .get(WhichSubcontractorsToAddPage(id))
+                    .getOrElse(model.preSelectedIds)
+
+                  val checkboxItems =
+                    WhichSubcontractorsToAdd.checkboxItems(model.subcontractors, selectedIds)
+
+                  val formAction =
+                    Some(routes.WhichSubcontractorsToAddController.onSubmitWithId(flowId, mode))
+
+                  Ok(view(form, mode, checkboxItems, formAction))
+                }
+                .recover { case ex =>
+                  logger.error(
+                    s"[WhichSubcontractorsToAddController] Failed to load scoped subcontractors: ${ex.getMessage}",
+                    ex
+                  )
+                  Redirect(controllers.routes.SystemErrorController.onPageLoad())
+                }
+
+            case false =>
+              logger.error(
+                "[WhichSubcontractorsToAddController] Scoped resource not editable"
+              )
+              Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
+          }
+        }
+        .getOrElse {
+          logger.error(
+            "[WhichSubcontractorsToAddController] Missing required scoped answers"
+          )
+          Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
+        }
+    }
+
+  def onSubmitWithId(flowId: UUID, mode: Mode): Action[AnyContent] =
+    (identify andThen getData andThen requireData andThen multiTabAction.forJourney(flowId)).async { implicit request =>
+      val id = flowId.toString
+
+      val formAction =
+        Some(routes.WhichSubcontractorsToAddController.onSubmitWithId(flowId, mode))
+
+      val requiredAnswers = for {
+        cisId      <- request.userAnswers.get(CisIdPage(id))
+        taxDate    <- request.userAnswers.get(DateConfirmPaymentsPage(id))
+        returnType <- request.userAnswers.get(ReturnTypePage(id))
+      } yield (cisId, taxDate.getMonthValue, taxDate.getYear, returnType.amendmentFlag == "Y")
+
+      requiredAnswers
+        .map { case (cisId, taxMonth, taxYear, isAmendment) =>
+          subcontractorService
+            .buildAmendWhichSubcontractorsPage(
+              cisId,
+              taxMonth,
+              taxYear,
+              Some(request.userAnswers),
+              isAmendment,
+              id
+            )
+            .flatMap { model =>
+              model.status match {
+                case Some("STARTED") | Some("VALIDATED") =>
+                  val form = formProvider(model.subcontractors)
+
+                  form
+                    .bindFromRequest()
+                    .fold(
+                      formWithErrors =>
+                        Future.successful(
+                          BadRequest(
+                            view(
+                              formWithErrors,
+                              mode,
+                              WhichSubcontractorsToAdd.checkboxItems(model.subcontractors),
+                              formAction
+                            )
+                          )
+                        ),
+                      value => {
+                        val selectedSubcontractors = model.subcontractors
+                          .filter(subcontractor => value.contains(subcontractor.id))
+                          .map { subcontractor =>
+                            val existingSelectedSubcontractor =
+                              request.userAnswers
+                                .get(SelectedSubcontractorPage.all(id))
+                                .flatMap { subcontractors =>
+                                  subcontractors.values.find(_.id == subcontractor.id.toLong)
+                                }
+
+                            SelectedSubcontractor(
+                              id = subcontractor.id.toLong,
+                              name = subcontractor.name,
+                              totalPaymentsMade = existingSelectedSubcontractor.flatMap(_.totalPaymentsMade),
+                              costOfMaterials = existingSelectedSubcontractor.flatMap(_.costOfMaterials),
+                              totalTaxDeducted = existingSelectedSubcontractor.flatMap(_.totalTaxDeducted)
+                            )
+                          }
+
+                        val selectedSubcontractorIds: Set[Long] = value.map(_.toLong)
+
+                        for {
+                          ua <- Future.fromTry(
+                                  request.userAnswers.set(WhichSubcontractorsToAddPage(id), value)
+                                )
+
+                          ua2 <- Future.fromTry {
+                                   val cleared = ua.remove(SelectedSubcontractorPage.all(id))
+
+                                   cleared
+                                     .flatMap { clearedAnswers =>
+                                       selectedSubcontractors.zipWithIndex.foldLeft(Try(clearedAnswers)) {
+                                         case (answersTry, (subcontractor, index)) =>
+                                           answersTry.flatMap(
+                                             _.set(
+                                               SelectedSubcontractorForFlowPage(id, index + 1),
+                                               subcontractor
+                                             )
+                                           )
+                                       }
+                                     }
+                                     .flatMap(
+                                       _.set(OriginalSubcontractorCountPage(id), model.subcontractors.size)
+                                     )
+                                 }
+
+                          withoutDraft <- Future.fromTry(
+                                            ua2.remove(FinalValidationDraftIdPage(id))
+                                          )
+
+                          withoutContinuation <- Future.fromTry(
+                                                   withoutDraft.remove(MonthlyFinalValidationContinuationPage(id))
+                                                 )
+
+                          withSource <- Future.fromTry(
+                                          withoutContinuation.set(
+                                            MonthlyFinalValidationSourcePage(id),
+                                            MonthlyFinalValidationSource.WhichSubcontractorsToAdd(mode.toString)
+                                          )
+                                        )
+
+                          saved <- sessionRepository.set(withSource)
+
+                          result <- if (saved) {
+                                      monthlyReturnService
+                                        .syncMonthlyReturnItems(
+                                          withSource,
+                                          selectedSubcontractorIds.toSeq,
+                                          cisId,
+                                          id
+                                        )
+                                        .map { _ =>
+                                          Redirect(
+                                            navigator.nextPage(
+                                              flowId,
+                                              WhichSubcontractorsToAddPage(id),
+                                              mode,
+                                              withSource
+                                            )
+                                          )
+                                        }
+                                    } else {
+                                      logger.error(
+                                        "[WhichSubcontractorsToAddController] Failed to save multi-tab user answers"
+                                      )
+                                      Future.successful(
+                                        Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
+                                      )
+                                    }
+                        } yield result
+                      }
+                    )
+
+                case unexpectedStatus =>
+                  val statusText = unexpectedStatus.getOrElse("missing")
+
+                  logger.error(
+                    s"[WhichSubcontractorsToAddController] Unexpected scoped return status: $statusText. " +
+                      "Expected STARTED or VALIDATED."
+                  )
+
+                  Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
+              }
+            }
+            .recover { case ex =>
+              logger.error(
+                s"[WhichSubcontractorsToAddController] Scoped submit failed: ${ex.getMessage}",
+                ex
+              )
+              Redirect(controllers.routes.SystemErrorController.onPageLoad())
+            }
+        }
+        .getOrElse {
+          logger.error(
+            "[WhichSubcontractorsToAddController] Missing required scoped answers"
+          )
+          Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
+        }
+    }
 }

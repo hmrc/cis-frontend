@@ -52,14 +52,27 @@ class FrontendAppConfig @Inject() (configuration: Configuration) {
   lazy val contactHMRCUrl: String                            = configuration.get[String]("urls.contactHMRC")
   lazy val incompleteReturnsUrl: String                      = configuration.get[String]("urls.incompleteReturns")
   lazy val submissionHistoryUrl: String                      = configuration.get[String]("urls.submissionHistory")
+  def submissionHistoryUrlFor(instanceId: String): String    = {
+    val historyPath = "/view-tax-year-submission-history"
+    s"${submissionHistoryUrl.stripSuffix(historyPath)}/${urlEncode(instanceId)}$historyPath"
+  }
   lazy val yourSubcontractorsUrl: String                     = configuration.get[String]("urls.yourSubcontractors")
   lazy val portalAccountBaseUrl: String                      = configuration.get[String]("portal-account.host")
   lazy val authoriseClientRequestPath: String                = configuration.get[String]("urls.authoriseClientRequest")
   lazy val taxAgentsAndAdvisorsAuthorisationFormsUrl: String =
     configuration.get[String]("urls.taxAgentsAndAdvisorsAuthorisationForms")
   lazy val clientListSearchUrl: String                       = configuration.get[String]("urls.clientListSearch")
+  lazy val agentClientListUrl: String                        =
+    s"$cisManageFrontendUrl/construction-industry-scheme/management/agent/your-clients"
 
   lazy val verifySubcontractorsUrl: String = configuration.get[String]("urls.verifySubcontractors")
+
+  def yourSubcontractorsUrlFor(cisId: String): String =
+    s"${yourSubcontractorsUrl.stripSuffix("/retrieve")}/${urlEncode(cisId)}/get-subcontractor-list"
+
+  /** Multi-tab entry to the verify journey: contractor-frontend starts a new flow id for the given client. */
+  def verifySubcontractorsStartUrl(cisId: String): String =
+    s"$verifySubcontractorsUrl/start/${urlEncode(cisId)}"
 
   private lazy val manageSubcontractorsBaseUrl: String =
     configuration.get[String]("urls.manageSubcontractors")

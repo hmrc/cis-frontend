@@ -43,4 +43,23 @@ object DeleteUnsubmittedMonthlyReturnRequest {
       amendment = returnType.amendmentFlag
     )
   }
+
+  // Multi-tab: Build the cancellation request using ID-scoped monthly return answers.
+  def fromUserAnswers(
+    ua: UserAnswers,
+    id: String
+  ): DeleteUnsubmittedMonthlyReturnRequest = {
+    val instanceId = ua.get(CisIdPage(id)).getOrElse(throw new RuntimeException("Missing instanceId"))
+    val monthYear  = ua
+      .get(DateConfirmPaymentsPage(id))
+      .getOrElse(throw new RuntimeException("Missing confirmed payment date"))
+    val returnType = ua.get(ReturnTypePage(id)).getOrElse(throw new RuntimeException("Missing return type"))
+
+    DeleteUnsubmittedMonthlyReturnRequest(
+      instanceId = instanceId,
+      taxYear = monthYear.getYear,
+      taxMonth = monthYear.getMonthValue,
+      amendment = returnType.amendmentFlag
+    )
+  }
 }

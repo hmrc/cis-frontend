@@ -18,6 +18,7 @@ package views.templates
 
 import base.SpecBase
 import config.FrontendAppConfig
+import models.requests.RequestUserType
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import play.api.i18n.{Lang, Messages, MessagesApi, MessagesImpl}
@@ -53,6 +54,25 @@ class LayoutSpec extends SpecBase {
 
       doc.select(".govuk-service-navigation a:contains(Back to business tax account)").attr("href") mustBe
         appConfig.hmrcServicesOrgUrl
+    }
+
+    "must include the scoped CIS id in the service home link for an agent" in new Setup {
+      private val cisId = "123"
+
+      private val doc =
+        render(viewRequest(FakeRequest().addAttr(RequestUserType.CisIdKey, cisId), isAgent = true))
+
+      private val expectedUrl = controllers.routes.ServiceHomeController.onPageLoad(Some(cisId)).url
+
+      doc.select(s""".govuk-service-navigation a[href="$expectedUrl"]""").size must be > 0
+    }
+
+    "must render the unscoped service home link when no CIS id is attached" in new Setup {
+      private val doc = render(viewRequest(FakeRequest(), isAgent = true))
+
+      private val expectedUrl = controllers.routes.ServiceHomeController.onPageLoad().url
+
+      doc.select(s""".govuk-service-navigation a[href="$expectedUrl"]""").size must be > 0
     }
 
     "must still show the language toggle alongside the account link" in new Setup {
