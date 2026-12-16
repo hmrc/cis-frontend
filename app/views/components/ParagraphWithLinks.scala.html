@@ -27,13 +27,20 @@
     prefixTextKey: String = emptyString,
     suffixTextKey: String = emptyString,
     extraClasses: String = emptyString,
-    bold: Boolean = false
+    bold: Boolean = false,
+    hiddenTextKeyOne: String = emptyString,
+    hiddenTextKeyTwo: String = emptyString
 )(implicit messages: Messages)
 
-@link(href: String, textKey: String) = {
-    <a href="@href" class="govuk-link @if(bold){govuk-!-font-weight-bold}" @if(isNewTab){rel="noreferrer noopener" target="_blank"}>
+@link(href: String, textKey: String, hiddenTextKey: String) = {
+<a href="@href" class="govuk-link @if(bold){govuk-!-font-weight-bold}" @if(isNewTab){rel="noreferrer noopener" target="_blank"}>
+    @if(hiddenTextKey.nonEmpty) {
+        <span aria-hidden="true">@{Html(messages(textKey))}</span>
+        <span class="govuk-visually-hidden">@messages(hiddenTextKey)</span>
+    } else {
         @{Html(messages(textKey))}
-    </a>
+    }
+</a>
 }
 
 <p class="govuk-body @if(extraClasses.nonEmpty){@extraClasses}">
@@ -41,11 +48,11 @@
         @{Html(messages(prefixTextKey))}
     }
 
-    @link(linkUrlOne, linkTextUrlOne)
+    @link(linkUrlOne, linkTextUrlOne, hiddenTextKeyOne)
 
     @if(suffixTextKey.nonEmpty) {
         @{Html(messages(suffixTextKey))}
     }
 
-    @link(linkUrlTwo, linkTextUrlTwo)
+    @link(linkUrlTwo, linkTextUrlTwo, hiddenTextKeyTwo)
 </p>

@@ -78,7 +78,9 @@
                 linkTextUrlTwo = "monthlyreturns.selectSubcontractors.deselectAll.link",
                 linkUrlTwo = noneSelectedAction.map(_.url).getOrElse(
                     controllers.monthlyreturns.routes.SelectSubcontractorsController.onPageLoad(Some(false)).url
-                )
+                ),
+                hiddenTextKeyOne = "monthlyreturns.selectSubcontractors.selectAll.link.hidden",
+                hiddenTextKeyTwo = "monthlyreturns.selectSubcontractors.deselectAll.link.hidden"
             )
         }
 
