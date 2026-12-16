@@ -21,14 +21,15 @@ import forms.amend.WhichSubcontractorsToAddFormProvider
 import models.amend.{Subcontractor, WhichSubcontractorsToAdd, WhichSubcontractorsToAddPageModel}
 import models.{CheckMode, NormalMode, UserAnswers}
 import models.finalvalidation.MonthlyFinalValidationSource
+import models.monthlyreturns.SelectedSubcontractor
 import navigation.{FakeNavigator, Navigator}
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.{any, eq as eqTo}
-import org.mockito.Mockito.{verify, when}
+import org.mockito.Mockito.*
 import org.scalatestplus.mockito.MockitoSugar
 import pages.amend.WhichSubcontractorsToAddPage
 import pages.finalvalidations.*
-import pages.monthlyreturns.{CisIdPage, DateConfirmPaymentsPage, OriginalSubcontractorCountPage, ReturnTypePage}
+import pages.monthlyreturns.*
 import play.api.data.Form
 import play.api.inject.bind
 import play.api.mvc.Call
@@ -39,6 +40,7 @@ import services.{MonthlyReturnService, SubcontractorService}
 import uk.gov.hmrc.http.HeaderCarrier
 import views.html.amend.WhichSubcontractorsToAddView
 
+import java.util.UUID
 import java.time.LocalDate
 import scala.concurrent.Future
 
@@ -103,6 +105,32 @@ class WhichSubcontractorsToAddControllerSpec extends SpecBase with MockitoSugar 
         eqTo(taxDate.getYear),
         any[Option[UserAnswers]],
         any[Boolean]
+      )(any[HeaderCarrier])
+    ).thenReturn(Future.successful(model))
+
+  // Multi-tab
+  private def scopedAnswers(flowId: UUID): UserAnswers = {
+    val id = flowId.toString
+
+    emptyUserAnswers
+      .setOrException(CisIdPage(id), cisId)
+      .setOrException(DateConfirmPaymentsPage(id), taxDate)
+      .setOrException(ReturnTypePage(id), models.ReturnType.MonthlyAmendedStandardReturn)
+  }
+
+  private def stubScopedService(
+    service: SubcontractorService,
+    flowId: UUID,
+    model: WhichSubcontractorsToAddPageModel
+  ): Unit =
+    when(
+      service.buildAmendWhichSubcontractorsPage(
+        eqTo(cisId),
+        eqTo(taxDate.getMonthValue),
+        eqTo(taxDate.getYear),
+        any[Option[UserAnswers]],
+        eqTo(true),
+        eqTo(flowId.toString)
       )(any[HeaderCarrier])
     ).thenReturn(Future.successful(model))
 
@@ -677,6 +705,320 @@ class WhichSubcontractorsToAddControllerSpec extends SpecBase with MockitoSugar 
 
         status(result) mustEqual SEE_OTHER
         redirectLocation(result).value mustEqual controllers.routes.SystemErrorController.onPageLoad().url
+      }
+    }
+
+    // Multi-tab
+    "in a UUID-scoped journey" - {
+
+      "must return OK with the scoped selection and form action on GET" in {
+        val flowId  = UUID.randomUUID()
+        val id      = flowId.toString
+        val otherId = UUID.randomUUID().toString
+
+        val userAnswers = scopedAnswers(flowId)
+          .setOrException(WhichSubcontractorsToAddPage, Set("1"))
+          .setOrException(WhichSubcontractorsToAddPage(id), Set("2"))
+          .setOrException(WhichSubcontractorsToAddPage(otherId), Set("3"))
+
+        val subcontractorService = mock[SubcontractorService]
+        val monthlyReturnService = mock[MonthlyReturnService]
+
+        stubScopedService(subcontractorService, flowId, pageModel)
+
+        when(
+          monthlyReturnService.isEditable(
+            eqTo(cisId),
+            eqTo(taxDate.getMonthValue),
+            eqTo(taxDate.getYear),
+            eqTo(true)
+          )(any[HeaderCarrier])
+        ).thenReturn(Future.successful(true))
+
+        val application = applicationBuilder(userAnswers = Some(userAnswers))
+          .configure("features.multi-tab-enabled" -> true)
+          .overrides(
+            bind[SubcontractorService].toInstance(subcontractorService),
+            bind[MonthlyReturnService].toInstance(monthlyReturnService)
+          )
+          .build()
+
+        running(application) {
+          val request = FakeRequest(
+            GET,
+            routes.WhichSubcontractorsToAddController.onPageLoadWithId(flowId, NormalMode).url
+          )
+
+          val view = application.injector.instanceOf[WhichSubcontractorsToAddView]
+
+          val result = route(application, request).value
+
+          val expectedItems = WhichSubcontractorsToAdd.checkboxItems(subcontractors, Set("2"))
+
+          status(result) mustEqual OK
+
+          contentAsString(result) mustEqual view(
+            form,
+            NormalMode,
+            expectedItems,
+            Some(routes.WhichSubcontractorsToAddController.onSubmitWithId(flowId, NormalMode))
+          )(request, messages(application)).toString
+        }
+      }
+
+      Seq(
+        (NormalMode, "STARTED"),
+        (CheckMode, "VALIDATED")
+      ).foreach { case (mode, returnStatus) =>
+        s"must save and sync scoped subcontractors in $mode when status is $returnStatus" in {
+          val flowId  = UUID.randomUUID()
+          val id      = flowId.toString
+          val otherId = UUID.randomUUID().toString
+
+          val existingSubcontractor = SelectedSubcontractor(
+            id = 1L,
+            name = "Alice, A",
+            totalPaymentsMade = Some(BigDecimal("1000.00")),
+            costOfMaterials = Some(BigDecimal("100.00")),
+            totalTaxDeducted = Some(BigDecimal("180.00"))
+          )
+
+          val otherSubcontractor = SelectedSubcontractor(
+            id = 3L,
+            name = "Charlie, C",
+            totalPaymentsMade = Some(BigDecimal("500.00")),
+            costOfMaterials = None,
+            totalTaxDeducted = None
+          )
+
+          val userAnswers = scopedAnswers(flowId)
+            .setOrException(SelectedSubcontractorPage.all(id), Map(1 -> existingSubcontractor))
+            .setOrException(SelectedSubcontractorPage.all(otherId), Map(1 -> otherSubcontractor))
+            .setOrException(SelectedSubcontractorPage.all, Map(1 -> otherSubcontractor))
+            .setOrException(WhichSubcontractorsToAddPage(otherId), Set("3"))
+            .setOrException(WhichSubcontractorsToAddPage, Set("3"))
+            .setOrException(FinalValidationDraftIdPage(id), "current-draft")
+            .setOrException(FinalValidationDraftIdPage(otherId), "other-draft")
+            .setOrException(FinalValidationDraftIdPage, "legacy-draft")
+            .setOrException(MonthlyFinalValidationContinuationPage(id), NormalMode.toString)
+
+          val mockSessionRepository = mock[SessionRepository]
+          val subcontractorService  = mock[SubcontractorService]
+          val monthlyReturnService  = mock[MonthlyReturnService]
+
+          stubScopedService(
+            subcontractorService,
+            flowId,
+            pageModel.copy(status = Some(returnStatus))
+          )
+
+          when(mockSessionRepository.set(any[UserAnswers]))
+            .thenReturn(Future.successful(true))
+
+          when(
+            monthlyReturnService.syncMonthlyReturnItems(
+              any[UserAnswers],
+              any[Seq[Long]],
+              eqTo(cisId),
+              eqTo(id)
+            )(any[HeaderCarrier])
+          ).thenReturn(Future.unit)
+
+          val application = applicationBuilder(userAnswers = Some(userAnswers))
+            .configure("features.multi-tab-enabled" -> true)
+            .overrides(
+              bind[SessionRepository].toInstance(mockSessionRepository),
+              bind[SubcontractorService].toInstance(subcontractorService),
+              bind[MonthlyReturnService].toInstance(monthlyReturnService)
+            )
+            .build()
+
+          running(application) {
+            val request = FakeRequest(
+              POST,
+              routes.WhichSubcontractorsToAddController.onSubmitWithId(flowId, mode).url
+            ).withFormUrlEncodedBody(("value[0]", "1"))
+
+            val result = route(application, request).value
+
+            status(result) mustEqual SEE_OTHER
+
+            redirectLocation(result).value mustEqual
+              controllers.monthlyreturns.routes.SubcontractorDetailsAddedController
+                .onPageLoadWithId(flowId, mode)
+                .url
+
+            val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+
+            verify(mockSessionRepository).set(captor.capture())
+
+            val saved = captor.getValue
+
+            saved.get(WhichSubcontractorsToAddPage(id)) mustBe Some(Set("1"))
+            saved.get(OriginalSubcontractorCountPage(id)) mustBe Some(subcontractors.size)
+
+            saved.get(SelectedSubcontractorPage.all(id)) mustBe
+              Some(Map(1 -> existingSubcontractor))
+
+            saved.get(FinalValidationDraftIdPage(id)) mustBe None
+            saved.get(MonthlyFinalValidationContinuationPage(id)) mustBe None
+
+            saved.get(MonthlyFinalValidationSourcePage(id)) mustBe Some(
+              MonthlyFinalValidationSource.WhichSubcontractorsToAdd(mode.toString)
+            )
+
+            // Other journey and legacy answers must remain unchanged.
+            saved.get(SelectedSubcontractorPage.all(otherId)) mustBe
+              Some(Map(1 -> otherSubcontractor))
+
+            saved.get(SelectedSubcontractorPage.all) mustBe
+              Some(Map(1 -> otherSubcontractor))
+
+            saved.get(WhichSubcontractorsToAddPage(otherId)) mustBe Some(Set("3"))
+            saved.get(WhichSubcontractorsToAddPage) mustBe Some(Set("3"))
+
+            saved.get(FinalValidationDraftIdPage(otherId)) mustBe Some("other-draft")
+            saved.get(FinalValidationDraftIdPage) mustBe Some("legacy-draft")
+
+            saved.get(DateConfirmPaymentsPage(id)) mustBe Some(taxDate)
+
+            verify(monthlyReturnService).syncMonthlyReturnItems(
+              eqTo(saved),
+              eqTo(Seq(1L)),
+              eqTo(cisId),
+              eqTo(id)
+            )(any[HeaderCarrier])
+          }
+        }
+      }
+
+      "must return Bad Request and retain the scoped form action when invalid data is submitted" in {
+        val flowId = UUID.randomUUID()
+
+        val subcontractorService = mock[SubcontractorService]
+        val monthlyReturnService = mock[MonthlyReturnService]
+
+        stubScopedService(subcontractorService, flowId, pageModel)
+
+        val application = applicationBuilder(userAnswers = Some(scopedAnswers(flowId)))
+          .configure("features.multi-tab-enabled" -> true)
+          .overrides(
+            bind[SubcontractorService].toInstance(subcontractorService),
+            bind[MonthlyReturnService].toInstance(monthlyReturnService)
+          )
+          .build()
+
+        running(application) {
+          val request = FakeRequest(
+            POST,
+            routes.WhichSubcontractorsToAddController.onSubmitWithId(flowId, CheckMode).url
+          ).withFormUrlEncodedBody(("value", ""))
+
+          val boundForm = form.bind(Map("value" -> ""))
+          val view      = application.injector.instanceOf[WhichSubcontractorsToAddView]
+          val result    = route(application, request).value
+
+          status(result) mustEqual BAD_REQUEST
+
+          contentAsString(result) mustEqual view(
+            boundForm,
+            CheckMode,
+            WhichSubcontractorsToAdd.checkboxItems(subcontractors),
+            Some(routes.WhichSubcontractorsToAddController.onSubmitWithId(flowId, CheckMode))
+          )(request, messages(application)).toString
+
+          verifyNoInteractions(monthlyReturnService)
+        }
+      }
+
+      "must redirect to JourneyRecovery without syncing when saving scoped answers fails" in {
+        val flowId = UUID.randomUUID()
+
+        val mockSessionRepository = mock[SessionRepository]
+        val subcontractorService  = mock[SubcontractorService]
+        val monthlyReturnService  = mock[MonthlyReturnService]
+
+        stubScopedService(subcontractorService, flowId, pageModel)
+
+        when(mockSessionRepository.set(any[UserAnswers]))
+          .thenReturn(Future.successful(false))
+
+        val application = applicationBuilder(userAnswers = Some(scopedAnswers(flowId)))
+          .configure("features.multi-tab-enabled" -> true)
+          .overrides(
+            bind[SessionRepository].toInstance(mockSessionRepository),
+            bind[SubcontractorService].toInstance(subcontractorService),
+            bind[MonthlyReturnService].toInstance(monthlyReturnService)
+          )
+          .build()
+
+        running(application) {
+          val request = FakeRequest(
+            POST,
+            routes.WhichSubcontractorsToAddController.onSubmitWithId(flowId, NormalMode).url
+          ).withFormUrlEncodedBody(("value[0]", "1"))
+
+          val result = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+
+          redirectLocation(result).value mustEqual
+            controllers.routes.JourneyRecoveryController.onPageLoad().url
+
+          verify(mockSessionRepository).set(any[UserAnswers])
+          verifyNoInteractions(monthlyReturnService)
+        }
+      }
+
+      "must not fall back to legacy answers when the scoped tax period is missing" in {
+        val flowId = UUID.randomUUID()
+        val id     = flowId.toString
+
+        val userAnswers = scopedAnswers(flowId)
+          .setOrException(DateConfirmPaymentsPage, taxDate)
+          .remove(DateConfirmPaymentsPage(id))
+          .get
+
+        val subcontractorService = mock[SubcontractorService]
+        val monthlyReturnService = mock[MonthlyReturnService]
+
+        val application = applicationBuilder(userAnswers = Some(userAnswers))
+          .configure("features.multi-tab-enabled" -> true)
+          .overrides(
+            bind[SubcontractorService].toInstance(subcontractorService),
+            bind[MonthlyReturnService].toInstance(monthlyReturnService)
+          )
+          .build()
+
+        running(application) {
+          val getResult = route(
+            application,
+            FakeRequest(
+              GET,
+              routes.WhichSubcontractorsToAddController.onPageLoadWithId(flowId, NormalMode).url
+            )
+          ).value
+
+          status(getResult) mustEqual SEE_OTHER
+
+          redirectLocation(getResult).value mustEqual
+            controllers.routes.JourneyRecoveryController.onPageLoad().url
+
+          val postResult = route(
+            application,
+            FakeRequest(
+              POST,
+              routes.WhichSubcontractorsToAddController.onSubmitWithId(flowId, NormalMode).url
+            ).withFormUrlEncodedBody(("value[0]", "1"))
+          ).value
+
+          status(postResult) mustEqual SEE_OTHER
+
+          redirectLocation(postResult).value mustEqual
+            controllers.routes.JourneyRecoveryController.onPageLoad().url
+
+          verifyNoInteractions(subcontractorService, monthlyReturnService)
+        }
       }
     }
   }

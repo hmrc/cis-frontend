@@ -52,7 +52,7 @@ class AlreadySubmittedControllerSpec extends SpecBase {
               "monthlyreturns.alreadySubmitted.nilreturn",
               cisAccountUrl
             )(
-              viewRequest(request, isAgent),
+              viewRequest(request, isAgent, Option.when(isAgent)("1")),
               messages(application)
             ).toString
           }
@@ -75,7 +75,7 @@ class AlreadySubmittedControllerSpec extends SpecBase {
               "monthlyreturns.alreadySubmitted",
               cisAccountUrl
             )(
-              viewRequest(request, isAgent),
+              viewRequest(request, isAgent, Option.when(isAgent)("1")),
               messages(application)
             ).toString
           }
@@ -133,7 +133,7 @@ class AlreadySubmittedControllerSpec extends SpecBase {
               "monthlyreturns.alreadySubmitted.nilreturn",
               expectedCisAccountUrl
             )(
-              viewRequest(request, isAgent),
+              viewRequest(request, isAgent, Option.when(isAgent)("2")),
               messages(application)
             ).toString
           }
@@ -172,7 +172,7 @@ class AlreadySubmittedControllerSpec extends SpecBase {
               "monthlyreturns.alreadySubmitted",
               expectedCisAccountUrl
             )(
-              viewRequest(request, isAgent),
+              viewRequest(request, isAgent, Option.when(isAgent)("2")),
               messages(application)
             ).toString
           }

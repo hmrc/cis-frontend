@@ -35,9 +35,11 @@ class VerifiedStatusDeclarationViewSpec extends SpecBase {
       val html: HtmlFormat.Appendable = view(form, NormalMode)
       val doc: Document               = Jsoup.parse(html.body)
 
-      doc.title                 must include(messages("monthlyreturns.verifiedStatusDeclaration.title"))
-      doc.select("h1").text     must include(messages("monthlyreturns.verifiedStatusDeclaration.heading"))
-      doc.select("legend").text must include(messages("monthlyreturns.verifiedStatusDeclaration.legend"))
+      doc.title must include(messages("monthlyreturns.verifiedStatusDeclaration.title"))
+      doc.select("h1").text mustBe messages("monthlyreturns.verifiedStatusDeclaration.heading")
+      doc.select("legend").text mustBe messages("monthlyreturns.verifiedStatusDeclaration.legend")
+      doc.select("fieldset").size() mustBe 1
+      doc.select("legend h1").size() mustBe 0
       doc.select("input[type=radio]").size() mustBe 2
       doc.select("button").text mustBe messages("site.confirm")
     }

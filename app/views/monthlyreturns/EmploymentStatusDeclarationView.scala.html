@@ -20,32 +20,36 @@
     govukErrorSummary: GovukErrorSummary,
     govukRadios: GovukRadios,
     govukButton: GovukButton,
-    fieldSet: components.FieldSet
+    h1: components.H1
 )
 
-@(form: Form[_], mode: Mode)(implicit request: Request[_], messages: Messages)
+@(
+    form: Form[_],
+    mode: Mode,
+    formAction: Option[Call] = None
+)(implicit request: Request[_], messages: Messages)
 
 @layout(pageTitle = title(form, messages("monthlyreturns.employmentStatusDeclaration.title"))) {
 
-    @formHelper(action = controllers.monthlyreturns.routes.EmploymentStatusDeclarationController.onSubmit(mode), Symbol("autoComplete") -> "off") {
+    @formHelper(
+        action = formAction.getOrElse(controllers.monthlyreturns.routes.EmploymentStatusDeclarationController.onSubmit(mode)),
+        Symbol("autoComplete") -> "off"
+    ) {
 
         @if(form.errors.nonEmpty) {
             @govukErrorSummary(ErrorSummaryViewModel(form, errorLinkOverrides = Map("value" -> "value_0")))
         }
 
-        @fieldSet(
-            legend = "monthlyreturns.employmentStatusDeclaration.heading"
-        ) {
+        @h1("monthlyreturns.employmentStatusDeclaration.heading")
 
-            @govukRadios(
-                RadiosViewModel.yesNo(
-                    field = form("value"),
-                    legend = LegendViewModel(
-                        messages("monthlyreturns.employmentStatusDeclaration.legend")
-                    ).withCssClass("govuk-fieldset__legend--m")
-                )
+        @govukRadios(
+            RadiosViewModel.yesNo(
+                field = form("value"),
+                legend = LegendViewModel(
+                    messages("monthlyreturns.employmentStatusDeclaration.legend")
+                ).withCssClass("govuk-fieldset__legend--m")
             )
-        }
+        )
 
         @govukButton(
             ButtonViewModel(messages("monthlyreturns.employmentStatusDeclaration.confirm"))

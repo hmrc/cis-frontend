@@ -21,13 +21,14 @@ import controllers.routes
 import forms.monthlyreturns.ConfirmSubcontractorRemovalFormProvider
 import models.monthlyreturns.{DeleteMonthlyReturnItemRequest, SelectedSubcontractor}
 import models.{CheckMode, Mode, NormalMode, ReturnType, UserAnswers}
+import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.{any, eq as eqTo}
-import org.mockito.Mockito.{atLeastOnce, verify, when}
+import org.mockito.Mockito.*
 import org.scalatestplus.mockito.MockitoSugar
 import models.amend.AmendmentDetails
-import pages.amend.AmendmentDetailsPage
+import pages.amend.*
 import pages.finalvalidations.MonthlyFinalValidationContinuationPage
-import pages.monthlyreturns.{CisIdPage, DateConfirmPaymentsPage, ReturnTypePage, SelectedSubcontractorPage}
+import pages.monthlyreturns.*
 import pages.submission.ResubmissionIdPage
 import play.api.inject.bind
 import play.api.test.FakeRequest
@@ -37,6 +38,7 @@ import services.MonthlyReturnService
 import uk.gov.hmrc.http.HeaderCarrier
 import views.html.monthlyreturns.ConfirmSubcontractorRemovalView
 
+import java.util.UUID
 import java.time.LocalDate
 import scala.concurrent.Future
 
@@ -69,6 +71,39 @@ class ConfirmSubcontractorRemovalControllerSpec extends SpecBase with MockitoSug
           costOfMaterials = Some(BigDecimal(50)),
           totalTaxDeducted = Some(BigDecimal(10))
         )
+      )
+
+  // Multi-tab
+  private val flowId       = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
+  private val subJourneyId = flowId.toString
+
+  private def routePostWithId(mode: Mode) =
+    controllers.monthlyreturns.routes.ConfirmSubcontractorRemovalController
+      .onSubmitWithId(flowId, mode, index)
+      .url
+
+  private def uaWithScopedSubcontractor: UserAnswers =
+    emptyUserAnswers
+      .setOrException(CisIdPage(subJourneyId), "abc-123")
+      .setOrException(ReturnTypePage(subJourneyId), ReturnType.MonthlyAmendedStandardReturn)
+      .setOrException(DateConfirmPaymentsPage(subJourneyId), LocalDate.of(2025, 1, 1))
+      .setOrException(
+        SelectedSubcontractorForFlowPage(subJourneyId, index),
+        SelectedSubcontractor(
+          id = subcontractorId,
+          name = subcontractorName,
+          totalPaymentsMade = Some(BigDecimal(100)),
+          costOfMaterials = Some(BigDecimal(50)),
+          totalTaxDeducted = Some(BigDecimal(10))
+        )
+      )
+      .setOrException(
+        WhichSubcontractorsToAddPage(subJourneyId),
+        Set(subcontractorId.toString)
+      )
+      .setOrException(
+        MonthlyFinalValidationContinuationPage(subJourneyId),
+        CheckMode.toString
       )
 
   "ConfirmSubcontractorRemoval Controller" - {
@@ -560,6 +595,247 @@ class ConfirmSubcontractorRemovalControllerSpec extends SpecBase with MockitoSug
         status(result) mustEqual SEE_OTHER
         redirectLocation(result).value mustEqual
           controllers.routes.SystemErrorController.onPageLoad().url
+      }
+    }
+
+    "must redirect to scoped WhatDoYouWantToAmendStandard when the last subcontractor is removed during an amended standard return" in {
+      val mockSessionRepository    = mock[SessionRepository]
+      val mockMonthlyReturnService = mock[MonthlyReturnService]
+
+      when(mockSessionRepository.set(any[UserAnswers]))
+        .thenReturn(Future.successful(true))
+
+      when(mockMonthlyReturnService.deleteMonthlyReturnItem(any())(any[HeaderCarrier]))
+        .thenReturn(Future.unit)
+
+      val otherId = UUID.randomUUID().toString
+
+      val selectedSubcontractor = SelectedSubcontractor(
+        id = subcontractorId,
+        name = subcontractorName,
+        totalPaymentsMade = Some(BigDecimal(100)),
+        costOfMaterials = Some(BigDecimal(50)),
+        totalTaxDeducted = Some(BigDecimal(10))
+      )
+
+      val ua = uaWithScopedSubcontractor
+        .setOrException(
+          SelectedSubcontractorForFlowPage(otherId, index),
+          selectedSubcontractor
+        )
+        .setOrException(
+          WhichSubcontractorsToAddPage(otherId),
+          Set(subcontractorId.toString)
+        )
+        .setOrException(
+          SelectedSubcontractorPage(index),
+          selectedSubcontractor
+        )
+        .setOrException(
+          WhichSubcontractorsToAddPage,
+          Set(subcontractorId.toString)
+        )
+        .setOrException(CisIdPage, "legacy-cis-id")
+        .setOrException(DateConfirmPaymentsPage, LocalDate.of(2025, 6, 1))
+        .setOrException(ReturnTypePage, ReturnType.MonthlyStandardReturn)
+
+      val application =
+        applicationBuilder(userAnswers = Some(ua))
+          .configure("features.multi-tab-enabled" -> true)
+          .overrides(
+            bind[SessionRepository].toInstance(mockSessionRepository),
+            bind[MonthlyReturnService].toInstance(mockMonthlyReturnService)
+          )
+          .build()
+
+      running(application) {
+        val request = FakeRequest(POST, routePostWithId(CheckMode))
+          .withFormUrlEncodedBody("value" -> "true")
+
+        val result = route(application, request).value
+
+        status(result) mustEqual SEE_OTHER
+
+        redirectLocation(result).value mustEqual
+          controllers.amend.routes.WhatDoYouWantToAmendStandardController
+            .onPageLoadWithId(flowId)
+            .url
+
+        verify(mockMonthlyReturnService).deleteMonthlyReturnItem(
+          eqTo(
+            DeleteMonthlyReturnItemRequest(
+              instanceId = "abc-123",
+              taxYear = 2025,
+              taxMonth = 1,
+              subcontractorId = subcontractorId,
+              amendment = "Y"
+            )
+          )
+        )(any[HeaderCarrier])
+
+        val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+
+        verify(mockSessionRepository).set(captor.capture())
+
+        val savedAnswers = captor.getValue
+
+        savedAnswers.get(SelectedSubcontractorForFlowPage(subJourneyId, index)) mustBe None
+        savedAnswers.get(WhichSubcontractorsToAddPage(subJourneyId)) mustBe Some(Set.empty[String])
+        savedAnswers.get(ConfirmSubcontractorRemovalForFlowPage(subJourneyId, index)) mustBe Some(true)
+        savedAnswers.get(DateConfirmPaymentsPage(subJourneyId)) mustBe Some(LocalDate.of(2025, 1, 1))
+
+        savedAnswers.get(SelectedSubcontractorForFlowPage(otherId, index)) mustBe Some(selectedSubcontractor)
+        savedAnswers.get(WhichSubcontractorsToAddPage(otherId)) mustBe Some(Set(subcontractorId.toString))
+
+        savedAnswers.get(SelectedSubcontractorPage(index)) mustBe Some(selectedSubcontractor)
+        savedAnswers.get(WhichSubcontractorsToAddPage) mustBe Some(Set(subcontractorId.toString))
+      }
+    }
+
+    "must update scoped subcontractor selection and redirect to scoped SubcontractorDetailsAdded when subcontractors remain" in {
+      val mockSessionRepository    = mock[SessionRepository]
+      val mockMonthlyReturnService = mock[MonthlyReturnService]
+
+      when(mockSessionRepository.set(any[UserAnswers]))
+        .thenReturn(Future.successful(true))
+
+      when(mockMonthlyReturnService.deleteMonthlyReturnItem(any())(any[HeaderCarrier]))
+        .thenReturn(Future.unit)
+
+      val remainingSubcontractor = SelectedSubcontractor(
+        id = 999L,
+        name = "Another Ltd",
+        totalPaymentsMade = Some(BigDecimal(200)),
+        costOfMaterials = Some(BigDecimal(0)),
+        totalTaxDeducted = Some(BigDecimal(20))
+      )
+
+      val ua = uaWithScopedSubcontractor
+        .setOrException(
+          SelectedSubcontractorForFlowPage(subJourneyId, 2),
+          remainingSubcontractor
+        )
+        .setOrException(
+          WhichSubcontractorsToAddPage(subJourneyId),
+          Set(subcontractorId.toString, "999")
+        )
+
+      val application =
+        applicationBuilder(userAnswers = Some(ua))
+          .configure("features.multi-tab-enabled" -> true)
+          .overrides(
+            bind[SessionRepository].toInstance(mockSessionRepository),
+            bind[MonthlyReturnService].toInstance(mockMonthlyReturnService)
+          )
+          .build()
+
+      running(application) {
+        val request = FakeRequest(POST, routePostWithId(CheckMode))
+          .withFormUrlEncodedBody("value" -> "true")
+
+        val result = route(application, request).value
+
+        status(result) mustEqual SEE_OTHER
+
+        redirectLocation(result).value mustEqual
+          controllers.monthlyreturns.routes.SubcontractorDetailsAddedController
+            .onPageLoadAfterFinalValidationWithId(flowId, CheckMode)
+            .url
+
+        val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+
+        verify(mockSessionRepository).set(captor.capture())
+
+        val savedAnswers = captor.getValue
+
+        savedAnswers.get(SelectedSubcontractorForFlowPage(subJourneyId, index)) mustBe None
+        savedAnswers.get(SelectedSubcontractorForFlowPage(subJourneyId, 2)) mustBe Some(remainingSubcontractor)
+        savedAnswers.get(WhichSubcontractorsToAddPage(subJourneyId)) mustBe Some(Set("999"))
+        savedAnswers.get(MonthlyFinalValidationContinuationPage(subJourneyId)) mustBe Some(CheckMode.toString)
+      }
+    }
+
+    Seq(
+      ReturnType.MonthlyStandardReturn,
+      ReturnType.MonthlyAmendedNilReturn
+    ).foreach { returnType =>
+      s"must redirect to scoped SelectSubcontractors when the last subcontractor is removed for $returnType" in {
+        val mockSessionRepository    = mock[SessionRepository]
+        val mockMonthlyReturnService = mock[MonthlyReturnService]
+
+        when(mockSessionRepository.set(any[UserAnswers]))
+          .thenReturn(Future.successful(true))
+
+        when(mockMonthlyReturnService.deleteMonthlyReturnItem(any())(any[HeaderCarrier]))
+          .thenReturn(Future.unit)
+
+        val ua = uaWithScopedSubcontractor
+          .setOrException(ReturnTypePage(subJourneyId), returnType)
+          .remove(WhichSubcontractorsToAddPage(subJourneyId))
+          .get
+
+        val application =
+          applicationBuilder(userAnswers = Some(ua))
+            .configure("features.multi-tab-enabled" -> true)
+            .overrides(
+              bind[SessionRepository].toInstance(mockSessionRepository),
+              bind[MonthlyReturnService].toInstance(mockMonthlyReturnService)
+            )
+            .build()
+
+        running(application) {
+          val request = FakeRequest(POST, routePostWithId(CheckMode))
+            .withFormUrlEncodedBody("value" -> "true")
+
+          val result = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+
+          redirectLocation(result).value mustEqual
+            controllers.monthlyreturns.routes.SelectSubcontractorsController
+              .onPageLoadWithId(flowId, None)
+              .url
+
+          val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+
+          verify(mockSessionRepository).set(captor.capture())
+
+          val savedAnswers = captor.getValue
+
+          savedAnswers.get(WhichSubcontractorsToAddPage(subJourneyId)) mustBe Some(Set.empty[String])
+          savedAnswers.get(SelectedSubcontractorForFlowPage(subJourneyId, index)) mustBe None
+        }
+      }
+    }
+
+    "must redirect to SystemError without saving scoped answers when delete service fails" in {
+      val mockSessionRepository    = mock[SessionRepository]
+      val mockMonthlyReturnService = mock[MonthlyReturnService]
+
+      when(mockMonthlyReturnService.deleteMonthlyReturnItem(any())(any[HeaderCarrier]))
+        .thenReturn(Future.failed(new RuntimeException("boom")))
+
+      val application =
+        applicationBuilder(userAnswers = Some(uaWithScopedSubcontractor))
+          .configure("features.multi-tab-enabled" -> true)
+          .overrides(
+            bind[SessionRepository].toInstance(mockSessionRepository),
+            bind[MonthlyReturnService].toInstance(mockMonthlyReturnService)
+          )
+          .build()
+
+      running(application) {
+        val request = FakeRequest(POST, routePostWithId(CheckMode))
+          .withFormUrlEncodedBody("value" -> "true")
+
+        val result = route(application, request).value
+
+        status(result) mustEqual SEE_OTHER
+
+        redirectLocation(result).value mustEqual
+          controllers.routes.SystemErrorController.onPageLoad().url
+
+        verify(mockSessionRepository, never()).set(any[UserAnswers])
       }
     }
   }

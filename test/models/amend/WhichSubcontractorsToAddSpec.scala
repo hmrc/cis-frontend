@@ -88,5 +88,17 @@ class WhichSubcontractorsToAddSpec extends AnyFreeSpec with Matchers with Option
 
       items.foreach(_ mustBe a[CheckboxItem])
     }
+
+    "checkboxItems must sort case-insensitively" in {
+      val subs  = Seq(
+        Subcontractor("1", "Smith, Alex"),
+        Subcontractor("2", "de Silva Ltd"),
+        Subcontractor("3", "Anderson, Blake")
+      )
+      val items = WhichSubcontractorsToAdd.checkboxItems(subs)
+
+      items.map(_.value) mustEqual Seq("3", "2", "1")
+    }
+
   }
 }

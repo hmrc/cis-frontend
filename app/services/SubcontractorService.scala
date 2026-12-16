@@ -28,6 +28,7 @@ import scala.util.Try
 import services.SubcontractorService.{TAX_YEAR_START_DAY, TAX_YEAR_START_MONTH, resolveSubcontractorName}
 import uk.gov.hmrc.http.HeaderCarrier
 import utils.Normalise.nonBlank
+import utils.Utils
 import viewmodels.SelectSubcontractorsViewModel
 
 import java.time.{LocalDate, LocalDateTime}
@@ -85,6 +86,45 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
     userAnswers: Option[UserAnswers] = None,
     today: LocalDate = LocalDate.now()
   )(implicit hc: HeaderCarrier): Future[SelectSubcontractorsPageModel] =
+    buildSelectSubcontractorPageInternal(
+      cisId,
+      taxMonth,
+      taxYear,
+      defaultSelection,
+      userAnswers,
+      None,
+      today
+    )
+
+  // Multi-tab: Build the page model for an ID-scoped monthly return.
+  def buildSelectSubcontractorPage(
+    cisId: String,
+    taxMonth: Int,
+    taxYear: Int,
+    defaultSelection: Option[Boolean],
+    userAnswers: Option[UserAnswers],
+    id: String
+  )(implicit hc: HeaderCarrier): Future[SelectSubcontractorsPageModel] =
+    buildSelectSubcontractorPageInternal(
+      cisId,
+      taxMonth,
+      taxYear,
+      defaultSelection,
+      userAnswers,
+      Some(id),
+      LocalDate.now()
+    )
+
+  // Multi-tab: Shared implementation for legacy and ID-scoped journeys.
+  private def buildSelectSubcontractorPageInternal(
+    cisId: String,
+    taxMonth: Int,
+    taxYear: Int,
+    defaultSelection: Option[Boolean],
+    userAnswers: Option[UserAnswers],
+    id: Option[String],
+    today: LocalDate
+  )(implicit hc: HeaderCarrier): Future[SelectSubcontractorsPageModel] =
     monthlyReturnService
       .retrieveMonthlyReturnForEditDetails(GetMonthlyReturnForEditRequest(cisId, taxMonth, taxYear, false))
       .map { data =>
@@ -121,7 +161,7 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
 
             val viewModel = SelectSubcontractorsViewModel(
               id = subcontractor.subcontractorId.toInt,
-              name = subcontractor.displayName.getOrElse("No name provided"),
+              name = resolveSubcontractorName(subcontractor),
               verificationRequired = required,
               verificationNumber = verificationNumber,
               taxTreatment = taxTreatment
@@ -130,10 +170,13 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
             (viewModel, includedLastMonth)
           }
 
-        val (subcontractorViewModels, includedLastMonthFlags) = rows.unzip
+        val (subcontractorViewModels, includedLastMonthFlags) =
+          Utils.sortByName(rows) { case (vm, _) => vm.name }.unzip
 
-        val selectedSubcontractors = userAnswers.flatMap(_.get(SelectedSubcontractorPage.all)).getOrElse(Map())
-
+        val selectedSubcontractors         = id match {
+          case Some(value) => userAnswers.flatMap(_.get(SelectedSubcontractorPage.all(value))).getOrElse(Map.empty)
+          case None        => userAnswers.flatMap(_.get(SelectedSubcontractorPage.all)).getOrElse(Map.empty)
+        }
         val initiallySelectedIds: Seq[Int] = defaultSelection match {
           case Some(true)                              => subcontractorViewModels.map(_.id)
           case Some(false)                             => Seq.empty
@@ -158,6 +201,42 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
     userAnswers: Option[UserAnswers] = None,
     isAmendment: Boolean = true
   )(implicit hc: HeaderCarrier): Future[WhichSubcontractorsToAddPageModel] =
+    buildAmendWhichSubcontractorsPageInternal(
+      cisId,
+      taxMonth,
+      taxYear,
+      userAnswers,
+      isAmendment,
+      None
+    )
+
+  // Multi-tab: Build the amendment subcontractor page model for an ID-scoped journey.
+  def buildAmendWhichSubcontractorsPage(
+    cisId: String,
+    taxMonth: Int,
+    taxYear: Int,
+    userAnswers: Option[UserAnswers],
+    isAmendment: Boolean,
+    id: String
+  )(implicit hc: HeaderCarrier): Future[WhichSubcontractorsToAddPageModel] =
+    buildAmendWhichSubcontractorsPageInternal(
+      cisId,
+      taxMonth,
+      taxYear,
+      userAnswers,
+      isAmendment,
+      Some(id)
+    )
+
+  // Multi-tab: Shared implementation for legacy and ID-scoped amendment journeys.
+  private def buildAmendWhichSubcontractorsPageInternal(
+    cisId: String,
+    taxMonth: Int,
+    taxYear: Int,
+    userAnswers: Option[UserAnswers],
+    isAmendment: Boolean,
+    id: Option[String]
+  )(implicit hc: HeaderCarrier): Future[WhichSubcontractorsToAddPageModel] =
     monthlyReturnService
       .retrieveMonthlyReturnForEditDetails(GetMonthlyReturnForEditRequest(cisId, taxMonth, taxYear, isAmendment))
       .map { data =>
@@ -169,12 +248,67 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
           data.subcontractors.map { sub =>
             AmendSubcontractor(
               id = sub.subcontractorId.toString,
-              name = resolveSubcontractorName(sub)
+              name = SubcontractorService.resolveIndividualName(sub).getOrElse(resolveSubcontractorName(sub))
             )
           }
 
+        val selectedIds = id match {
+          case Some(value) =>
+            userAnswers.flatMap(_.get(pages.amend.WhichSubcontractorsToAddPage(value)))
+          case None        =>
+            userAnswers.flatMap(_.get(pages.amend.WhichSubcontractorsToAddPage))
+        }
+
         val preSelectedIds: Set[String] =
-          userAnswers.flatMap(_.get(pages.amend.WhichSubcontractorsToAddPage)) match {
+          selectedIds match {
+            case Some(ids) => ids
+            case None      =>
+              val knownIds     = data.subcontractors.map(_.subcontractorId).toSet
+              val idsFromRefs  = data.subcontractors
+                .filter(sub => sub.subbieResourceRef.exists(previouslyIncludedResourceRefs.contains))
+                .map(_.subcontractorId)
+              val idsFromItems = data.monthlyReturnItems.flatMap(_.subcontractorId).filter(knownIds.contains)
+              (idsFromRefs ++ idsFromItems).map(_.toString).toSet
+          }
+
+        val submissionStatus = data.monthlyReturn.headOption.flatMap(_.status)
+
+        WhichSubcontractorsToAddPageModel(
+          subcontractors = subcontractors,
+          preSelectedIds = preSelectedIds,
+          status = submissionStatus,
+          fullSubcontractors = data.subcontractors
+        )
+      }
+
+  // Multi-tab
+  def buildAmendWhichSubcontractorsPageWithId(
+    cisId: String,
+    taxMonth: Int,
+    taxYear: Int,
+    id: String,
+    userAnswers: Option[UserAnswers] = None,
+    isAmendment: Boolean = true
+  )(implicit hc: HeaderCarrier): Future[WhichSubcontractorsToAddPageModel] =
+    monthlyReturnService
+      .retrieveMonthlyReturnForEditDetails(GetMonthlyReturnForEditRequest(cisId, taxMonth, taxYear, isAmendment))
+      .map { data =>
+
+        val previouslyIncludedResourceRefs: Set[Long] =
+          data.monthlyReturnItems.flatMap(_.itemResourceReference).toSet
+
+        val subcontractors: Seq[AmendSubcontractor] =
+          Utils.sortByName(
+            data.subcontractors.map { sub =>
+              AmendSubcontractor(
+                id = sub.subcontractorId.toString,
+                name = resolveSubcontractorName(sub)
+              )
+            }
+          )(_.name)
+
+        val preSelectedIds: Set[String] =
+          userAnswers.flatMap(_.get(pages.amend.WhichSubcontractorsToAddPage(id))) match {
             case Some(ids) => ids
             case None      =>
               val knownIds     = data.subcontractors.map(_.subcontractorId).toSet
@@ -258,6 +392,73 @@ class SubcontractorService @Inject() (monthlyReturnService: MonthlyReturnService
         }
     }
 
+  // Multi-tab
+  def getSelectedSubcontractorsForFinalValidation(
+    cisId: String,
+    taxMonth: Int,
+    taxYear: Int,
+    ua: UserAnswers,
+    id: String
+  )(using hc: HeaderCarrier): Future[Seq[Subcontractor]] =
+    ua.get(SelectedSubcontractorPage.all(id)) match {
+
+      case None =>
+        Future.failed(new IllegalStateException("SelectedSubcontractorPage is missing from user answers"))
+
+      case Some(selectedSubcontractors) =>
+        val selectedIds: Set[Long] =
+          selectedSubcontractors.values.map(_.id).toSet
+
+        val fullSubcontractorsFuture: Future[Seq[Subcontractor]] =
+          ua.get(ReturnTypePage(id)) match {
+
+            case Some(returnType) if returnType.amendmentFlag == "Y" =>
+              buildAmendWhichSubcontractorsPageWithId(
+                cisId,
+                taxMonth,
+                taxYear,
+                id,
+                Some(ua)
+              ).map(_.fullSubcontractors)
+
+            case Some(_) =>
+              buildSelectSubcontractorPage(
+                cisId,
+                taxMonth,
+                taxYear,
+                None,
+                Some(ua),
+                id
+              ).map(_.fullSubcontractors)
+
+            case None =>
+              Future.failed(
+                new IllegalStateException("ReturnTypePage is missing when loading subcontractors for Final Validation")
+              )
+          }
+
+        fullSubcontractorsFuture.flatMap { fullSubcontractors =>
+
+          val loadedIds  = fullSubcontractors.map(_.subcontractorId).toSet
+          val missingIds = selectedIds -- loadedIds
+
+          if (missingIds.nonEmpty) {
+            Future.failed(
+              new IllegalStateException(
+                s"Unable to load selected subcontractors for Final Validation: " +
+                  missingIds.toSeq.sorted.mkString(",")
+              )
+            )
+          } else {
+            Future.successful(
+              fullSubcontractors.filter { subcontractor =>
+                selectedIds.contains(subcontractor.subcontractorId)
+              }
+            )
+          }
+        }
+    }
+
 }
 
 object SubcontractorService {
@@ -270,7 +471,7 @@ object SubcontractorService {
     sub.subcontractorType.flatMap(t => Try(SubcontractorType.fromString(t)).toOption) match {
       case Some(SubcontractorType.SoleTrader)  =>
         (nonBlank(sub.firstName), nonBlank(sub.surname)) match {
-          case (Some(first), Some(last)) => s"$first $last"
+          case (Some(first), Some(last)) => s"$last, $first"
           case (_, Some(last))           => last
           case _                         => nonBlank(sub.tradingName).getOrElse(NoNameProvided)
         }
@@ -285,4 +486,19 @@ object SubcontractorService {
       case _                                   =>
         NoNameProvided
     }
+
+  def resolveIndividualName(sub: Subcontractor): Option[String] = {
+    val isIndividual: Boolean = sub.subcontractorType
+      .flatMap(t => Try(SubcontractorType.fromString(t)).toOption)
+      .contains(SubcontractorType.SoleTrader)
+
+    val surname: Option[String]  = if (isIndividual) nonBlank(sub.surname) else None
+    val forename: Option[String] = nonBlank(sub.firstName).orElse(nonBlank(sub.secondName))
+
+    surname.map(s => forename.fold(s)(f => s"$s, $f"))
+  }
+
+  def resolveDisplayName(sub: Subcontractor): Option[String] =
+    resolveIndividualName(sub).orElse(nonBlank(sub.displayName))
+
 }

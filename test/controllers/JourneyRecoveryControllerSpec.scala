@@ -17,9 +17,6 @@
 package controllers
 
 import base.SpecBase
-import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito.when
-import org.scalatestplus.mockito.MockitoSugar.mock
 import pages.monthlyreturns.CisIdPage
 import play.api.inject.bind
 import play.api.test.FakeRequest
@@ -28,14 +25,12 @@ import repositories.SessionRepository
 import uk.gov.hmrc.play.bootstrap.binders.RedirectUrl
 import views.html.{JourneyRecoveryContinueView, JourneyRecoveryStartAgainView}
 
-import scala.concurrent.Future
-
 class JourneyRecoveryControllerSpec extends SpecBase {
 
   "JourneyRecovery Controller" - {
 
     Seq(
-      ("AGENT", true, applicationConfig.constructionIndustryAgentAccountUrl + "1"),
+      ("AGENT", true, applicationConfig.clientListSearchUrl),
       ("ORGANISATION", false, applicationConfig.constructionIndustryOrgAccountUrl)
     ).foreach { case (accountTypeSTR, isAgent, cisAccountUrl) =>
       s"when accountType is '$accountTypeSTR'" - {
@@ -120,11 +115,11 @@ class JourneyRecoveryControllerSpec extends SpecBase {
           }
         }
 
-        "when accountType is AGENT and CisIdPage is missing" - {
+        "when there are no user answers in the session" - {
 
-          "must return the agent account URL without a cisId appended" in {
+          "must return the same start again URL, as it does not depend on the session" in {
 
-            val application = applicationBuilder(userAnswers = None, isAgent = true)
+            val application = applicationBuilder(userAnswers = None, isAgent = isAgent)
               .overrides(bind[SessionRepository].toInstance(mockSessionRepository(userAnswers = None)))
               .build()
 
@@ -136,48 +131,34 @@ class JourneyRecoveryControllerSpec extends SpecBase {
               val startAgainView = application.injector.instanceOf[JourneyRecoveryStartAgainView]
 
               status(result) mustEqual OK
-              contentAsString(result) mustEqual startAgainView(applicationConfig.constructionIndustryAgentAccountUrl)(
-                viewRequest(request, true),
-                applicationConfig,
-                messages(application)
-              ).toString
-            }
-          }
-        }
-
-        "when the session store is unavailable" - {
-
-          "must still render the start again view using the base account URL" in {
-
-            val failingRepository = mock[SessionRepository]
-            when(failingRepository.get(any[String])).thenReturn(Future.failed(new RuntimeException("Mongo down")))
-
-            val application = applicationBuilder(isAgent = isAgent)
-              .overrides(bind[SessionRepository].toInstance(failingRepository))
-              .build()
-
-            running(application) {
-              val request = FakeRequest(GET, routes.JourneyRecoveryController.onPageLoad().url)
-
-              val result = route(application, request).value
-
-              val startAgainView = application.injector.instanceOf[JourneyRecoveryStartAgainView]
-
-              val expectedUrl =
-                if (!isAgent) {
-                  applicationConfig.constructionIndustryOrgAccountUrl
-                } else {
-                  applicationConfig.constructionIndustryAgentAccountUrl
-                }
-
-              status(result) mustEqual OK
-              contentAsString(result) mustEqual startAgainView(expectedUrl)(
+              contentAsString(result) mustEqual startAgainView(cisAccountUrl)(
                 viewRequest(request, isAgent),
                 applicationConfig,
                 messages(application)
               ).toString
             }
           }
+        }
+      }
+    }
+
+    "when accountType is AGENT and the session holds another client's CIS id" - {
+
+      "must still send the agent to the client list, not to that client's dashboard" in {
+
+        val userAnswer  = userAnswersWithCisId.set(CisIdPage, "other-client").success.value
+        val application = applicationBuilder(userAnswers = Some(userAnswer), isAgent = true)
+          .overrides(bind[SessionRepository].toInstance(mockSessionRepository(Some(userAnswer))))
+          .build()
+
+        running(application) {
+          val request = FakeRequest(GET, routes.JourneyRecoveryController.onPageLoad().url)
+
+          val result = route(application, request).value
+
+          status(result) mustEqual OK
+          contentAsString(result) must include(applicationConfig.clientListSearchUrl)
+          contentAsString(result) must not include "other-client"
         }
       }
     }

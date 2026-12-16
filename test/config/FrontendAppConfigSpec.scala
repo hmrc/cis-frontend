@@ -31,6 +31,9 @@ class FrontendAppConfigSpec extends SpecBase {
       appConfig.submissionHistoryUrl mustBe
         "http://localhost:6996/construction-industry-scheme/management/history/view-tax-year-submission-history"
 
+      appConfig.submissionHistoryUrlFor("client-123") mustBe
+        "http://localhost:6996/construction-industry-scheme/management/history/client-123/view-tax-year-submission-history"
+
       appConfig.yourSubcontractorsUrl mustBe
         "http://localhost:6996/construction-industry-scheme/management/subcontractors/retrieve"
 
@@ -39,6 +42,9 @@ class FrontendAppConfigSpec extends SpecBase {
 
       appConfig.verifySubcontractorsUrl mustBe
         "http://localhost:6998/construction-industry-scheme/subcontractor/verify/newest"
+
+      appConfig.verifySubcontractorsStartUrl("1") mustBe
+        "http://localhost:6998/construction-industry-scheme/subcontractor/verify/newest/start/1"
     }
 
     "must contain the monthly returns tax start day" in new Setup {
